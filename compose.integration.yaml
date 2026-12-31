@@ -1,0 +1,24 @@
+# Real database for the Integration suite. Started and removed by
+# scripts/with-integration-db.sh (`composer test:integration`).
+#
+# - No container_name: every run uses its own Compose project.
+# - The port binds to loopback only, on a dynamic host port.
+# - The password is random and supplied per run.
+# - Data lives in memory and disappears with the container.
+services:
+  database:
+    image: ${EXCHANGE_RATES_INTEGRATION_DB_IMAGE:-mariadb:11.8}
+    environment:
+      MARIADB_ROOT_PASSWORD: ${EXCHANGE_RATES_INTEGRATION_DB_PASSWORD:?set by scripts/with-integration-db.sh}
+      # The same password under the name a MySQL image reads.
+      MYSQL_ROOT_PASSWORD: ${EXCHANGE_RATES_INTEGRATION_DB_PASSWORD:?set by scripts/with-integration-db.sh}
+    ports:
+      - "127.0.0.1::3306"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      # A MariaDB image has healthcheck.sh. A MySQL image is asked over TCP, which only its real server answers.
+      test: ["CMD-SHELL", "if command -v healthcheck.sh >/dev/null; then healthcheck.sh --connect --innodb_initialized; else mysqladmin ping --silent -h127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\"; fi"]
+      interval: 1s
+      timeout: 5s
+      retries: 90

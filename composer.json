@@ -1,0 +1,118 @@
+{
+  "name": "maatify/php-exchange-rates",
+  "description": "PHP library for exchange rates: rate providers, current rates, exact decimal conversion and a history of every value, stored in a MySQL-protocol database.",
+  "keywords": [
+    "exchange-rates",
+    "currency",
+    "currency-conversion",
+    "forex",
+    "bcmath",
+    "pdo",
+    "php",
+    "maatify"
+  ],
+  "homepage": "https://github.com/maatify-php/php-exchange-rates",
+  "type": "library",
+  "license": "proprietary",
+  "authors": [
+    {
+      "name": "Maatify",
+      "email": "support@maatify.dev",
+      "homepage": "https://maatify.dev"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/maatify-php/php-exchange-rates/issues",
+    "source": "https://github.com/maatify-php/php-exchange-rates"
+  },
+  "autoload": {
+    "psr-4": {
+      "Maatify\\ExchangeRates\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Maatify\\ExchangeRates\\Tests\\": "tests/"
+    }
+  },
+  "require": {
+    "ext-bcmath": "*",
+    "ext-mbstring": "*",
+    "ext-pdo": "*",
+    "ext-pdo_mysql": "*",
+    "maatify/exceptions": "^1.0",
+    "maatify/php-persistence": "^1.1",
+    "maatify/shared-common": "^1.0",
+    "php": "^8.4"
+  },
+  "require-dev": {
+    "composer/semver": "^3.4",
+    "friendsofphp/php-cs-fixer": "^3.88",
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^11.5"
+  },
+  "scripts": {
+    "analyse": "phpstan analyse --memory-limit=512M",
+    "check:behavior": [
+      "@analyse",
+      "@test",
+      "@test:consumer"
+    ],
+    "check:package": [
+      "@check:static",
+      "@test:unit"
+    ],
+    "check:static": [
+      "@composer validate --strict",
+      "@verify:php-constraint",
+      "@lint:php",
+      "@check:whitespace",
+      "@analyse",
+      "@format:check"
+    ],
+    "check:whitespace": "scripts/check-whitespace.sh",
+    "format": "php-cs-fixer fix",
+    "format:check": "php-cs-fixer fix --dry-run --diff",
+    "lint:php": "scripts/lint-php.sh",
+    "lint:workflows": "scripts/lint-workflows.sh",
+    "test": [
+      "@test:unit",
+      "@test:integration"
+    ],
+    "test:consumer": [
+      "Composer\\Config::disableProcessTimeout",
+      "scripts/with-integration-db.sh scripts/consumer-harness.sh"
+    ],
+    "test:integration": [
+      "Composer\\Config::disableProcessTimeout",
+      "scripts/with-integration-db.sh scripts/integration-suite.sh"
+    ],
+    "test:unit": "phpunit --testsuite Unit",
+    "verify:php-constraint": "@php scripts/verify-php-constraint.php"
+  },
+  "config": {
+    "allow-plugins": false,
+    "optimize-autoloader": true,
+    "platform": {
+      "php": "8.4.0"
+    },
+    "policy": {
+      "advisories": {
+        "audit": "fail",
+        "block": true
+      },
+      "malware": {
+        "audit": "fail",
+        "block": true,
+        "block-scope": "all"
+      },
+      "abandoned": {
+        "audit": "fail",
+        "block": false
+      }
+    },
+    "sort-packages": true
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}

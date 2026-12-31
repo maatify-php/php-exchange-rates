@@ -1,0 +1,20 @@
+{
+    "name": "example/exchange-rates-consumer",
+    "description": "A fresh application that installs the package the way a consumer does.",
+    "type": "project",
+    "license": "proprietary",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../package",
+            "options": {
+                "symlink": false
+            }
+        }
+    ],
+    "require": {
+        "maatify/php-exchange-rates": "*@dev"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

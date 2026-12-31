@@ -1,0 +1,98 @@
+# Verification of the package.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMPOSER_NO_INTERACTION: "1"
+  EXTENSIONS: bcmath, mbstring, pdo, pdo_mysql
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          extensions: ${{ env.EXTENSIONS }}
+          tools: composer:2.11.4
+          coverage: none
+      - name: Check the installed PHP
+        run: scripts/verify-php-runtime.sh 8.4
+      - name: Static checks and unit tests
+        run: scripts/in-clean-copy.sh latest composer check:package
+
+  workflows:
+    name: Workflow files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Lint
+        run: scripts/lint-workflows.sh
+
+  tests:
+    name: PHP ${{ matrix.php }}, ${{ matrix.dependencies }} dependencies, ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { php: "8.4", dependencies: lowest, database: "mariadb:11.8" }
+          - { php: "8.4", dependencies: latest, database: "mariadb:11.8" }
+          - { php: "8.4", dependencies: latest, database: "mariadb:11.4" }
+          - { php: "8.4", dependencies: latest, database: "mysql:8.4" }
+          - { php: "8.5", dependencies: latest, database: "mariadb:11.8" }
+          - { php: "8.6", dependencies: latest, database: "mariadb:11.8" }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ${{ env.EXTENSIONS }}
+          tools: composer:2.11.4
+          coverage: none
+      - name: Check the installed PHP
+        run: scripts/verify-php-runtime.sh ${{ matrix.php }}
+      - name: Analysis, unit tests and tests on a real database
+        env:
+          EXCHANGE_RATES_INTEGRATION_DB_IMAGE: ${{ matrix.database }}
+        run: scripts/in-clean-copy.sh ${{ matrix.dependencies }} composer check:behavior
+
+  gate:
+    name: Package CI
+    if: always()
+    needs: [quality, workflows, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            [ "$result" = success ] || exit 1
+          done

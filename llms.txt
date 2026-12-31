@@ -1,0 +1,16 @@
+# maatify/php-exchange-rates
+
+> PHP library that stores exchange rates of providers with the history of every value in MariaDB or MySQL, and converts amounts exactly with BCMath.
+
+For an application that uses the package: start with the three facades (`ExchangeRates`, `ExchangeRatesManager`, `ExchangeRatesInTransaction`). Only what the Package Reference documents is supported. Classes under `src/` that it does not document, the tests, `AGENTS.md` and the engineering standards are not a consumer contract, even though they are visible in the repository.
+
+## Documentation
+
+- [README](README.md): what the package is, installation and a first use
+- [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md): the public contract of every class, the schema and the exceptions
+- [Usage Guide](docs/guides/USAGE_GUIDE.md): the ways through the package, with their boundaries
+- [Examples](examples/): runnable scripts that use the public API
+
+## Release
+
+- [Changelog](CHANGELOG.md): what each version changes
