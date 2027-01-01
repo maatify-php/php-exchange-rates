@@ -246,6 +246,13 @@ final class ReleaseArtifactVerifier
      */
     private function checkLinks(string $name, string $directory, array $files): void
     {
+        // Looked up by name, not on the disk: a file system that ignores letter case would accept a broken link.
+        $present = ['' => true];
+        foreach ($files as $file) {
+            for ($path = $file; $path !== '.'; $path = dirname($path)) {
+                $present[$path] = true;
+            }
+        }
         foreach ($files as $document) {
             if (preg_match('/\.(?:md|txt)\z/', $document) !== 1) {
                 continue;
@@ -253,7 +260,7 @@ final class ReleaseArtifactVerifier
             $markdown = new MarkdownDocument((string) file_get_contents("{$directory}/{$document}"));
             foreach ($markdown->localLinks() as $link) {
                 $target = MarkdownDocument::resolve(dirname($document), $link);
-                if ($target === null || ! file_exists("{$directory}/{$target}")) {
+                if ($target === null || ! isset($present[$target])) {
                     $this->fail('RP-FILES', "{$name}: {$document} links to {$link}, which it does not hold");
                 }
             }

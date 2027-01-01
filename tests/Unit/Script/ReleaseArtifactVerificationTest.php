@@ -121,6 +121,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 static fn(ReleaseFixture $f) => $f->append('README.md', "[Decisions](docs/decisions/DECISIONS_INDEX.md)\n"),
                 'RP-FILES', 'README.md links to docs/decisions/DECISIONS_INDEX.md',
             ],
+            'a link in another letter case' => [
+                static fn(ReleaseFixture $f) => $f->append('README.md', "[Guide](docs/guides/usage_guide.md)\n"),
+                'RP-FILES', 'README.md links to docs/guides/usage_guide.md',
+            ],
             'shipped governance' => [
                 static fn(ReleaseFixture $f) => $f->replace('.gitattributes', "/AGENTS.md export-ignore\n", ''),
                 'RP-DIST', 'holds AGENTS.md',
@@ -138,7 +142,9 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 'RP-DIST', 'examples/key.txt',
             ],
             'a link' => [
-                static fn(ReleaseFixture $f) => symlink('01-first.php', $f->path('examples/latest.php')),
+                static function (ReleaseFixture $f): void {
+                    symlink('01-first.php', $f->path('examples/latest.php'));
+                },
                 'RP-DIST', 'holds the link examples/latest.php',
             ],
             'bytes the archive changes' => [
