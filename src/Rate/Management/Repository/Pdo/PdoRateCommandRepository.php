@@ -13,7 +13,7 @@ use Maatify\ExchangeRates\Rate\Management\Command\UpdateRateCommand;
 use Maatify\ExchangeRates\Rate\Management\Repository\RateCommandRepositoryInterface;
 use Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\RateHistoryWriter;
 use Maatify\ExchangeRates\Repository\Pdo\OwnTransaction;
-use Maatify\ExchangeRates\Repository\Pdo\WriteTransaction;
+use Maatify\ExchangeRates\Repository\Pdo\WriteTransactionInterface;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use Maatify\SharedCommon\Contracts\ClockInterface;
@@ -29,18 +29,18 @@ use PDO;
  */
 final readonly class PdoRateCommandRepository implements RateCommandRepositoryInterface
 {
-    private WriteTransaction $transaction;
+    private WriteTransactionInterface $transaction;
     private ScopedOrderingManager $ordering;
     private ScopedOrderingConfig $order;
 
     /**
-     * @param WriteTransaction|null $transaction for the facades of the package; without it every write owns its transaction
+     * @param WriteTransactionInterface|null $transaction for the facades of the package; without it every write owns its transaction
      */
     public function __construct(
         private PDO               $pdo,
         private RateHistoryWriter $historyWriter,
         private ClockInterface    $clock,
-        ?WriteTransaction         $transaction = null,
+        ?WriteTransactionInterface         $transaction = null,
     ) {
         $this->transaction = $transaction ?? new OwnTransaction($pdo);
         $this->ordering    = new ScopedOrderingManager();

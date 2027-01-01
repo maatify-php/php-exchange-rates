@@ -13,7 +13,7 @@ use PDO;
  *
  * @internal
  */
-final readonly class OwnTransaction implements WriteTransaction
+final readonly class OwnTransaction implements WriteTransactionInterface
 {
     /** InnoDB ends a deadlock by undoing one of its writes. That one starts again, up to this many times. */
     private const int DEADLOCK_RETRIES = 3;
