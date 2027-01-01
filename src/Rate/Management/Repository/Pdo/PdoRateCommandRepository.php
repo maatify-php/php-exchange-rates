@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Rate\Management\Repository\Pdo;
 
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 use Maatify\ExchangeRates\Enum\RateUpdateResultEnum;
 use Maatify\ExchangeRates\Exception\ExchangeRatesCodeAlreadyExistsException;
 use Maatify\ExchangeRates\Exception\ExchangeRatesConflictException;
@@ -13,10 +14,11 @@ use Maatify\ExchangeRates\Rate\Management\Command\UpdateRateCommand;
 use Maatify\ExchangeRates\Rate\Management\Repository\RateCommandRepositoryInterface;
 use Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\RateHistoryWriter;
 use Maatify\ExchangeRates\Repository\Pdo\OwnTransaction;
-use Maatify\ExchangeRates\Repository\Pdo\WriteTransaction;
+use Maatify\ExchangeRates\Repository\Pdo\WriteTransactionInterface;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use Maatify\SharedCommon\Contracts\ClockInterface;
+use Maatify\ExchangeRates\Repository\Pdo\UsableConnection;
 use PDO;
 
 /**
@@ -29,19 +31,22 @@ use PDO;
  */
 final readonly class PdoRateCommandRepository implements RateCommandRepositoryInterface
 {
-    private WriteTransaction $transaction;
+    private WriteTransactionInterface $transaction;
     private ScopedOrderingManager $ordering;
     private ScopedOrderingConfig $order;
 
     /**
-     * @param WriteTransaction|null $transaction for the facades of the package; without it every write owns its transaction
+     * @param WriteTransactionInterface|null $transaction for the facades of the package; without it every write owns its transaction
+     *
+     * @throws ExchangeRatesInvalidArgumentException for a connection that does not throw its errors or changes the rows it reads
      */
     public function __construct(
         private PDO               $pdo,
         private RateHistoryWriter $historyWriter,
         private ClockInterface    $clock,
-        ?WriteTransaction         $transaction = null,
+        ?WriteTransactionInterface         $transaction = null,
     ) {
+        UsableConnection::assert($pdo);
         $this->transaction = $transaction ?? new OwnTransaction($pdo);
         $this->ordering    = new ScopedOrderingManager();
         $this->order       = new ScopedOrderingConfig('maa_er_rates', 'provider_id');

@@ -1,6 +1,6 @@
 # Changelog — maatify/php-exchange-rates
 
-All notable changes to this module will be documented here.
+All notable changes to this package will be documented here.
 
 ---
 
@@ -21,8 +21,8 @@ All notable changes to this module will be documented here.
 - The package's own CI workflow, code style, and checks at the latest and lowest supported dependencies
 - `restore()` for providers and rates: a soft-deleted row comes back inactive and last, with its value and history
 - `RateUpdateResultEnum`: what `updateRate()` did with the value
-- Three facades ([ER-DEC-007](docs/decisions/ER-DEC-007-public-facades.md)): `ExchangeRates` reads and converts, `ExchangeRatesManager` writes by codes and pairs, `ExchangeRatesInTransaction` writes inside a transaction of the caller
-- `ExchangeRates::convert()` rounds its result ([ER-DEC-008](docs/decisions/ER-DEC-008-rounding.md)); `ConsumerRateQueryService::convert()` keeps cutting
+- Three facades ([ER-DEC-007](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-007-public-facades.md)): `ExchangeRates` reads and converts, `ExchangeRatesManager` writes by codes and pairs, `ExchangeRatesInTransaction` writes inside a transaction of the caller
+- `ExchangeRates::convert()` rounds its result ([ER-DEC-008](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-008-rounding.md)); `ConsumerRateQueryService::convert()` keeps cutting
 - `UpdateRateCommand` takes `confirmsUnchanged`, `PdoConsumerRateQueryRepository` has `findRateAt()` and `findPairRate()`, and `ExchangeRatesNoTransactionException` with the code `EXCHANGE_RATES_TRANSACTION_NOT_OPEN`. The two PDO command repositories take an optional last argument of an internal type
 - A Usage Guide, runnable examples, `llms.txt` and the Consumer Verification Harness
 
@@ -37,6 +37,8 @@ All notable changes to this module will be documented here.
 - Transactions, display order and pages run on `maatify/php-persistence` `^1.1`, a new requirement.
 - `PdoProviderCommandRepository` and `PdoRateCommandRepository` no longer take a `ScopedOrderingManager`, and `RateCommandService` no longer takes one either.
 - `RateCommandRepositoryInterface::create()` checks itself that the provider exists, is active and is not deleted. The service did it before.
+- A `list()` filter that cannot be used is refused with `ExchangeRatesInvalidArgumentException` instead of being ignored or read as another value. A blank filter is not applied, in every list. A moment filter takes `Y-m-d H:i:s` only, so a date without a time is refused. The provider `code` filter and the rate `base_currency_code` filter are trimmed. `ExchangeRatesInvalidArgumentException::invalidFlag()` is new.
+- The reads of `ConsumerRateQueryService`, `RateHistoryQueryService::listByPair()` and `findRateAt()`, and their PDO repositories, take a currency code by the rule of the writes: three letters, trimmed and made uppercase. Another text is refused with `ExchangeRatesInvalidArgumentException` instead of being compared as it is.
 - A page number or a page size below 1 is read as 1. It was a database error, or a page without rows.
 - A count that cannot be read is a `PaginationExecutionException` of `maatify/php-persistence`. `ExchangeRatesStorageException::countFailed()` is gone, and `orderIsBusy()` is new.
 - The package is `maatify/php-exchange-rates`, licensed under the Maatify Proprietary License instead of MIT.
@@ -68,3 +70,9 @@ All notable changes to this module will be documented here.
 - A value that arrives late no longer replaces a newer current rate.
 - A soft-deleted rate or provider can be brought back. Its pair or code stayed taken with no way to use it again.
 - `findRateAt()` answers the last written of two values of one second.
+- `recorded_from` and `recorded_to` of the history list are checked, and so is the moment `findRateAt()` of both repositories takes. An invalid date gave wrong rows on MariaDB and a `PDOException` on MySQL.
+- A list filter such as the id `1.9` or the flag `'true'` no longer turns into another id or the opposite flag.
+- The search of the lists takes `%` and `_` as text. It matched them as wildcards.
+- A connection with `PDO::CASE_UPPER` or table names in its column names wrote history rows with empty currency codes and passed over deleted rows, and with `PDO::NULL_TO_STRING` every row read as deleted. Each PDO repository now refuses such a connection (`ExchangeRatesInvalidArgumentException::connectionRewritesRows()`).
+- A write through a command repository built on a connection that does not throw could save a rate without its history row. Each PDO repository now refuses that connection, as the facades did.
+- A consumer read, `listByPair()` or `findRateAt()` for a text such as `ÚSD` no longer answers with the rate of `USD`, and one for a code with a space before it finds its rate.

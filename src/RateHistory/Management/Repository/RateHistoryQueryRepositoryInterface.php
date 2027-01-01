@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\RateHistory\Management\Repository;
 
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
+
 interface RateHistoryQueryRepositoryInterface
 {
     /**
@@ -26,6 +28,8 @@ interface RateHistoryQueryRepositoryInterface
      *         filtered: int
      *     }
      * }
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a filter cannot be used
      */
     public function list(
         int $page,
@@ -38,6 +42,8 @@ interface RateHistoryQueryRepositoryInterface
      * Paginated history for a currency pair, optionally scoped to a provider.
      *
      * @return array{data: list<\Maatify\ExchangeRates\RateHistory\Management\DTO\RateHistoryListItemDTO>, pagination: array{page: int, per_page: int, total: int, filtered: int}}
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a code is not a currency code
      */
     public function listByPair(
         string  $baseCurrencyCode,
@@ -52,6 +58,8 @@ interface RateHistoryQueryRepositoryInterface
      * Returns null if no history row exists before that point.
      *
      * @param  string  $atDatetime  'Y-m-d H:i:s'
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a code is not a currency code or the moment is not one
      */
     public function findRateAt(
         string  $baseCurrencyCode,

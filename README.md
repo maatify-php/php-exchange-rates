@@ -1,28 +1,41 @@
-# maatify/php-exchange-rates
+<div align="center">
 
-[![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE)
+# Exchange Rates
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://www.maatify.dev/company-profile/maatify_logo_white.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://www.maatify.dev/company-profile/maatify_logo_dark.svg">
+  <img alt="Maatify.dev" src="https://www.maatify.dev/company-profile/maatify_logo_dark.svg">
+</picture>
+
+[![Status](https://img.shields.io/badge/Status-Development-blue)](CHANGELOG.md) [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json) [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE) [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-brightgreen)](phpstan.neon)
+
+[![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-blueviolet)](https://github.com/Maatify-ltd)
+
+[![Usage Guide](https://img.shields.io/badge/Docs-Usage%20Guide-informational)](docs/guides/USAGE_GUIDE.md) [![Examples](https://img.shields.io/badge/Docs-Examples-informational)](examples/) [![Package Reference](https://img.shields.io/badge/Docs-Package%20Reference-informational)](EXCHANGE_RATES_PACKAGE_REFERENCE.md) [![Changelog](https://img.shields.io/badge/Docs-Changelog-informational)](CHANGELOG.md) [![Security Policy](https://img.shields.io/badge/Docs-Security%20Policy-informational)](SECURITY.md) [![Contributing Guide](https://img.shields.io/badge/Docs-Contributing%20Guide-informational)](CONTRIBUTING.md)
 
 PHP library for exchange rates: rate providers, current rates, exact decimal conversion and a history of every value, stored in a MySQL-protocol database.
 
-## What it does
+</div>
 
-- Manages **rate providers** (ECB, Fixer.io, Manual, custom APIs) with global display_order priority
-- Stores the **current rate** per currency pair + provider, with per-provider display_order
-- Keeps the history of every rate in an **append-only** table, supporting backfill via `recorded_at`: a value that arrives late is recorded and does not replace a newer one
-- Exposes a **consumer API** for rate lookup and `bcmath` conversion, with automatic provider status guard
+---
+
+## Key Features
+
+- Manages **rate providers** (ECB, Fixer.io, Manual, custom APIs) with a priority order
+- Stores the **current rate** per currency pair and provider, ordered within its provider
+- Keeps the history of every rate in an **append-only** table, with backfill through `recorded_at`: a value that arrives late is recorded and does not replace a newer one
+- Exposes a **consumer API** for rate lookup and `bcmath` conversion, which reads only enabled providers and rates
 - Offers three **facades** that need no id and no wiring: read and convert, complete writes, and writes inside your own transaction
+- Lists, searches, filters and counts for your own screens
+- Uses plain PDO: no ORM, no query builder, no container, and no `float` arithmetic
 
-## What it does NOT do
-
-- No FK to any host table (`currencies`, `maa_language_core_languages`, `users` …)
-- Currency codes are ISO 4217 `CHAR(3)` strings — validated by the host application
-- No ORM, no query builder — plain PDO throughout
-- No `float` arithmetic — all rates are `string` + `bcmath`
+It does not read or join any table of your application. Currency codes are ISO 4217 `CHAR(3)` strings; whether a code is one your application knows is yours to check.
 
 ## Requirements
 
 - PHP 8.4 or later within PHP 8, with `ext-bcmath`, `ext-mbstring`, `ext-pdo` and `ext-pdo_mysql`. The suites pass on 8.4, 8.5 and 8.6.
-- A MySQL-protocol database through PDO. The suites pass on MariaDB 11.4 and 11.8 and on MySQL 8.4; other servers are not verified.
+- A MySQL-protocol database through PDO, with `PDO::ERRMODE_EXCEPTION`, autocommit on and the default column names and `NULL`s of PDO. The suites pass on MariaDB 11.4 and 11.8 and on MySQL 8.4; other servers are not verified.
 - [`maatify/exceptions`](https://github.com/Maatify/exceptions) `^1.0`, the base of every exception of the package.
 - [`maatify/php-persistence`](https://github.com/Maatify-ltd/php-persistence) `^1.1` for transactions, display order and pages.
 - [`maatify/shared-common`](https://github.com/Maatify/SharedCommon) `^1.0` for the clock.
@@ -35,7 +48,7 @@ No version is published yet. After the first release:
 composer require maatify/php-exchange-rates
 ```
 
-Run schema files in order:
+Run the schema files in order:
 
 ```sql
 SOURCE schema/01_providers.sql;
@@ -43,7 +56,7 @@ SOURCE schema/02_rates.sql;
 SOURCE schema/03_rate_history.sql;
 ```
 
-## First use
+## Quick Usage
 
 ```php
 use Maatify\ExchangeRates\Facade\{ExchangeRates, ExchangeRatesManager};
@@ -58,7 +71,18 @@ echo $rates->convert('10.10', 'USD', 'EGP');             // 492.44
 
 The [Usage Guide](docs/guides/USAGE_GUIDE.md) goes through the other ways, and [`examples/`](examples) has scripts that run. Inside a transaction of your own, use `ExchangeRatesInTransaction`.
 
-## Public runtime API
+### Rate convention
+
+```
+rate = how many target units equal 1 base unit
+```
+
+| base | target | rate | meaning |
+|---|---|---|---|
+| USD | EGP | 48.7500000000 | 1 USD = 48.75 EGP |
+| EUR | USD | 1.0820000000  | 1 EUR = 1.082 USD |
+
+## Public Runtime API
 
 | Use | Classes |
 |---|---|
@@ -70,7 +94,7 @@ The [Usage Guide](docs/guides/USAGE_GUIDE.md) goes through the other ways, and [
 
 The [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md) is the complete contract.
 
-## The services
+### The services
 
 The facades cover rates by code and pair. For lists, ids, history pages and your own wiring, build the services on your own connection. The package needs no container, and an application that has one wires the same classes in it:
 
@@ -97,20 +121,9 @@ $consumerRateQueryService = new ConsumerRateQueryService(new PdoConsumerRateQuer
 $rateHistoryQueryService  = new RateHistoryQueryService(new PdoRateHistoryQueryRepository($pdo));
 ```
 
-## Rate convention
+### Quick examples
 
-```
-rate = how many target units equal 1 base unit
-```
-
-| base | target | rate | meaning |
-|---|---|---|---|
-| USD | EGP | 48.7500000000 | 1 USD = 48.75 EGP |
-| EUR | USD | 1.0820000000  | 1 EUR = 1.082 USD |
-
-## Quick examples
-
-### Consumer API
+#### Consumer API
 
 ```php
 // Current rate — null = first active provider by display_order
@@ -125,9 +138,11 @@ $egp = $consumerRateQueryService->convert('100.00', 'USD', 'EGP', null, 2);
 $rates = $consumerRateQueryService->activeRatesForBase('USD');
 ```
 
-### Management — Provider
+#### Management — Provider
 
 ```php
+use Maatify\ExchangeRates\Provider\Management\Command\CreateProviderCommand;
+
 $id = $providerCommandService->create(
     new CreateProviderCommand(
         name:        'European Central Bank',
@@ -143,9 +158,12 @@ $providerCommandService->restore($id); // comes back inactive and last
 $providerCommandService->updateStatus($id, isActive: true);
 ```
 
-### Management — Rate
+#### Management — Rate
 
 ```php
+use Maatify\ExchangeRates\Rate\Management\Command\CreateRateCommand;
+use Maatify\ExchangeRates\Rate\Management\Command\UpdateRateCommand;
+
 $rateId = $rateCommandService->create(
     new CreateRateCommand(
         providerId:         $id,
@@ -171,7 +189,7 @@ $rateCommandService->softDelete($rateId);
 $rateCommandService->restore($rateId); // comes back inactive and last, with its history
 ```
 
-### Management — Rate History
+#### Management — Rate History
 
 ```php
 // Last 30 entries for a pair
@@ -181,7 +199,9 @@ $history = $rateHistoryQueryService->listByPair('USD', 'EGP', page: 1, perPage: 
 $rate = $rateHistoryQueryService->findRateAt('USD', 'EGP', '2024-06-01 00:00:00');
 ```
 
-## Every write is complete
+## Critical Runtime Behavior
+
+### Every write is complete
 
 Each write method saves all of its changes, or none of them. It starts its own transaction, commits it, and rolls it back when something fails, so there is nothing to begin or commit around it:
 
@@ -194,7 +214,17 @@ Several processes can write at the same time. A write that meets a deadlock star
 
 A write inside a transaction you opened is refused with `ExchangeRatesTransactionException` before it changes anything. Commit or roll back your own transaction first, or write through [`ExchangeRatesInTransaction`](docs/guides/USAGE_GUIDE.md#your-own-transaction).
 
-## Errors
+### Reads, history and deletion
+
+**Provider `display_order`** — determines which provider wins when the consumer API is called with `providerId = null`. The provider with the lowest `display_order` that has an active, non-deleted rate for the requested pair is used.
+
+**Soft delete + unique pair** — soft-deleted rates cannot be recreated with the same `(base, target, provider_id)` triple because the UNIQUE KEY is not released. Bring the existing row back with `restore()`. This preserves history integrity.
+
+**Consumer provider guard** — the consumer query JOINs `maa_er_providers` and filters `p.is_active = 1 AND p.deleted_at IS NULL`, so deactivating or soft-deleting a provider immediately hides its rates from the consumer API.
+
+**Append-only history** — `recorded_at` is set by the application, not `DEFAULT CURRENT_TIMESTAMP`, to support backfill imports from provider feeds with exact publish timestamps. The current rate is the value of the latest `recorded_at`, which may not be after the time of the clock.
+
+## Exception and Error Propagation
 
 What the package refuses is an exception built on `maatify/exceptions`, so its type carries the answer:
 
@@ -209,78 +239,47 @@ try {
 }
 ```
 
-Invalid input is 400, a missing or deleted record is 404, and a conflict with stored data is 409. A mistake in the application's own code, such as a write inside an open transaction, is 500. A database failure the package does not expect stays a `PDOException`. The [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md#3-exceptions) lists every exception and the accepted input.
+Invalid input is 400, and so is a connection the package refuses. A missing or deleted record is 404, and a conflict with stored data is 409. A mistake in the application's own code, such as a write inside an open transaction, is 500. A database failure the package does not expect stays a `PDOException`. The [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md#3-exceptions) lists every exception and the accepted input.
 
-## Module structure
+## Security and Trust Boundaries
 
-```
-.
-├── AGENTS.md
-├── LICENSE
-├── README.md
-├── CHANGELOG.md
-├── EXCHANGE_RATES_PACKAGE_REFERENCE.md
-├── llms.txt
-├── composer.json
-├── compose.integration.yaml
-├── phpstan.neon
-├── phpunit.xml.dist
-├── .php-cs-fixer.php
-├── .github/workflows/ci.yml
-├── docs/
-│   ├── decisions/  (Decision Index · decision records)
-│   ├── guides/     (Usage Guide)
-│   └── php-engineering-standards/  (Standards Manifest · pinned standards)
-├── schema/
-│   ├── 01_providers.sql
-│   ├── 02_rates.sql
-│   └── 03_rate_history.sql
-├── examples/ (runnable scripts)
-├── scripts/  (temporary database for the integration tests · package checks · the consumer harness)
-├── tests/    (Unit · Integration · Support · ConsumerHarness)
-└── src/
-    ├── Common/  (internal input rules)
-    ├── Enum/
-    │   ├── ExchangeRatesErrorCodeEnum.php
-    │   └── RateUpdateResultEnum.php
-    ├── Exception/
-    │   ├── ExchangeRatesExceptionInterface.php
-    │   ├── ExchangeRatesNoTransactionException.php
-    │   ├── ExchangeRatesNotFoundException.php
-    │   ├── ExchangeRatesInvalidArgumentException.php
-    │   ├── ExchangeRatesCodeAlreadyExistsException.php
-    │   ├── ExchangeRatesConflictException.php
-    │   ├── ExchangeRatesStorageException.php
-    │   └── ExchangeRatesTransactionException.php
-    ├── Facade/  (ExchangeRates · ExchangeRatesManager · ExchangeRatesInTransaction)
-    ├── Service/ (internal: the writes by code and pair)
-    ├── Provider/
-    │   └── Management/  (Command · DTO · Repository · Service)
-    ├── Rate/
-    │   ├── Management/  (Command · DTO · Repository · Service)
-    │   └── Consumer/    (DTO · Repository · Service)
-    ├── RateHistory/
-    │   └── Management/  (DTO · Repository · Service)
-    └── Repository/Pdo/  (internal: transactions, the lock on the order, pages)
-```
+- The package checks **no permission**. Check the rights of your own users before you call a write or show a list.
+- Values reach the database as bound parameters. A value to be stored that a column cannot hold is refused before that.
+- Names and descriptions are stored as given, and an error message can repeat part of a refused value. Escape both where you show them.
+- The connection is the application's: its credentials, encryption and database rights are not managed by the package.
+- A `PDOException` can carry details of your database. Do not show it to a user.
 
-## Key design decisions
+Report a vulnerability privately, as the [Security Policy](SECURITY.md) says.
 
-**Provider `display_order`** — determines which provider wins when the consumer API is called with `providerId = null`. The provider with the lowest `display_order` that has an active, non-deleted rate for the requested pair is used.
+## Examples
 
-**Soft delete + unique pair** — soft-deleted rates cannot be recreated with the same `(base, target, provider_id)` triple because the UNIQUE KEY is not released. Bring the existing row back with `restore()`. This preserves history integrity.
+The scripts in [`examples/`](examples/) run against a real database: a first rate, managing rates, writing inside your own transaction, and the services behind an admin screen. The [Usage Guide](docs/guides/USAGE_GUIDE.md) walks through them.
 
-**Consumer provider guard** — the consumer query JOINs `maa_er_providers` and filters `p.is_active = 1 AND p.deleted_at IS NULL`, so deactivating or soft-deleting a provider immediately hides its rates from the consumer API.
+## Documentation
 
-**Append-only history** — `recorded_at` is set by the application, not `DEFAULT CURRENT_TIMESTAMP`, to support backfill imports from provider feeds with exact publish timestamps. The current rate is the value of the latest `recorded_at`, which may not be after the time of the clock.
+- [Usage Guide](docs/guides/USAGE_GUIDE.md): the ways through the package, with their boundaries
+- [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md): the public contract of every class, the schema and the exceptions
+- [Examples](examples/): runnable scripts
+- [Changelog](CHANGELOG.md): what each version changes
+- [Security Policy](SECURITY.md) and [Contributing Guide](CONTRIBUTING.md)
 
-## Development
+## Quality Status
 
-Run these from the package root after `composer install`:
+No version is released yet. On every pull request to `main` the [CI workflow](.github/workflows/ci.yml) runs:
+
+- PHPStan at level max with no suppressions, and the code style check
+- the Unit suite, and the Integration suite on a real server: PHP 8.4, 8.5 and 8.6 on MariaDB 11.8, and PHP 8.4 also on MariaDB 11.4 and MySQL 8.4
+- the latest supported dependencies, and in one job the lowest supported ones
+- the Consumer Verification Harness: the package installed with Composer in a fresh project
+- a Composer security audit
+
+## Development and Testing
+
+Run these from the package root after `composer install`, with a current Composer; CI uses 2.11.4. The commands that start a database server also need `openssl`:
 
 | Command | What it runs | Needs |
 |---|---|---|
-| `composer test:unit` | Input rules, serialized output, exceptions, the integration script, and two rules of the source: no other clock and no general exception | PHP and Bash |
+| `composer test:unit` | Input rules, serialized output, exceptions, the integration script, what a distribution archive holds, and rules of the source: no other clock, no general exception and the naming of the types | PHP and Bash |
 | `composer test:integration` | The services, the facades and the examples on a real MariaDB or MySQL server built from `schema/`, twice | Docker with Compose |
 | `composer test` | Both | Docker with Compose |
 | `composer test:consumer` | The Consumer Verification Harness: the package installed with Composer in a fresh project, a consumer workflow with processes that write at once, twice from nothing | Docker with Compose and network |
@@ -310,6 +309,35 @@ The Quality job and the PHP jobs first run `scripts/verify-php-runtime.sh <minor
 
 To run the suite on a server you already have, and that nothing else uses meanwhile, set `EXCHANGE_RATES_INTEGRATION_DB_HOST`, `_PORT`, `_USER` and `_PASSWORD`, then run `vendor/bin/phpunit --testsuite Integration`. The user needs permission to create databases and triggers. The tests work only in databases they create themselves (`exchange_rates_it_…`) and remove them afterwards. A missing setting is an error, never a skipped test.
 
+### Source layout
+
+```text
+src/
+├── Facade/        ExchangeRates · ExchangeRatesManager · ExchangeRatesInTransaction
+├── Provider/      Management/ (Command · DTO · Repository · Service)
+├── Rate/          Management/ (Command · DTO · Repository · Service) · Consumer/ (DTO · Repository · Service)
+├── RateHistory/   Management/ (DTO · Repository · Service)
+├── Exception/     every exception of the package
+├── Enum/          error codes · the result of a rate update
+├── Common/        internal input rules
+├── Service/       internal: the writes by code and pair
+└── Repository/    internal: transactions, the lock on the order, pages
+```
+
 ## License
 
 This package is proprietary. Obtain written authorization before use by requesting a free license from [support@maatify.dev](mailto:support@maatify.dev). Include your organization name, if applicable, and an email address for the person who should receive security advisories and critical update notices. Maatify Ltd. uses those details to administer licenses and send those notices. See [LICENSE](LICENSE) for the terms.
+
+## Author
+
+Engineered by **Mohamed Abdulalim** ([@megyptm](https://github.com/megyptm))<br>
+Backend Lead & Technical Architect<br>
+[https://www.maatify.dev](https://www.maatify.dev)
+
+---
+
+<div align="center">
+
+[Built with ❤️ by Maatify.dev — Unified Ecosystem for Modern PHP Libraries](https://www.maatify.dev)
+
+</div>

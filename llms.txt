@@ -11,6 +11,7 @@ For an application that uses the package: start with the three facades (`Exchang
 - [Usage Guide](docs/guides/USAGE_GUIDE.md): the ways through the package, with their boundaries
 - [Examples](examples/): runnable scripts that use the public API
 
-## Release
+## Release and support
 
 - [Changelog](CHANGELOG.md): what each version changes
+- [Security Policy](SECURITY.md): supported versions and how to report a vulnerability

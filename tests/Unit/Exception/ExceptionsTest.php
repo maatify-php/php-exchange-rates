@@ -61,6 +61,7 @@ final class ExceptionsTest extends TestCase
             'provider is deleted' => [ExchangeRatesConflictException::providerCodeIsDeleted('ECB'), $conflict, 'ExchangeRates: provider [ECB] is deleted. Bring it back with restoreProvider() first.'],
             'rate is deleted'     => [ExchangeRatesConflictException::rateOfCodeIsDeleted('ECB', 'USD', 'EGP'), $conflict, 'ExchangeRates: the rate from USD to EGP of provider [ECB] is deleted. Bring it back with restoreRate() first.'],
             'silent connection'   => [ExchangeRatesInvalidArgumentException::connectionNotThrowing(), $invalid, 'ExchangeRates: the connection must throw its errors. Set PDO::ATTR_ERRMODE to PDO::ERRMODE_EXCEPTION.'],
+            'rewriting connection' => [ExchangeRatesInvalidArgumentException::connectionRewritesRows(), $invalid, 'ExchangeRates: the connection changes the rows it reads. Leave PDO::ATTR_CASE, PDO::ATTR_ORACLE_NULLS and PDO::ATTR_FETCH_TABLE_NAMES at their defaults.'],
             'other driver'        => [ExchangeRatesInvalidArgumentException::connectionNotMySql('sqlite'), $invalid, 'ExchangeRates: the connection must be to MySQL or MariaDB through pdo_mysql, not [sqlite].'],
         ];
     }

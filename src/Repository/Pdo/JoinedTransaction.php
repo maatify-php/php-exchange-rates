@@ -18,7 +18,7 @@ use PDO;
  *
  * @internal
  */
-final readonly class JoinedTransaction implements WriteTransaction
+final readonly class JoinedTransaction implements WriteTransactionInterface
 {
     private PdoSavepointTransactionRunner $runner;
 

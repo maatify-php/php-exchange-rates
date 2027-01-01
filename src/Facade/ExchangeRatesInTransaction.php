@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Facade;
 
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 use DateTimeImmutable;
 use Maatify\ExchangeRates\Common\InputRules;
 use Maatify\ExchangeRates\Enum\RateUpdateResultEnum;
@@ -34,8 +35,10 @@ final readonly class ExchangeRatesInTransaction
     private function __construct(private CodeWriteService $writes) {}
 
     /**
-     * @param PDO                 $pdo   a MySQL or MariaDB connection that throws its errors
+     * @param PDO                 $pdo   a MySQL or MariaDB connection that throws its errors and keeps the column names and NULLs of PDO
      * @param ClockInterface|null $clock the time of your application; UTC when none is given
+     *
+     * @throws ExchangeRatesInvalidArgumentException for any other connection
      */
     public static function fromPdo(PDO $pdo, ?ClockInterface $clock = null): self
     {

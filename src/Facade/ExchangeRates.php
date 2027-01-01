@@ -34,8 +34,10 @@ final readonly class ExchangeRates
     ) {}
 
     /**
-     * @param PDO                 $pdo   a MySQL or MariaDB connection that throws its errors
+     * @param PDO                 $pdo   a MySQL or MariaDB connection that throws its errors and keeps the column names and NULLs of PDO
      * @param ClockInterface|null $clock the time of your application, whose zone moments are read in; UTC when none is given
+     *
+     * @throws ExchangeRatesInvalidArgumentException for any other connection
      */
     public static function fromPdo(PDO $pdo, ?ClockInterface $clock = null): self
     {

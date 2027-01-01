@@ -7,6 +7,7 @@ namespace Maatify\ExchangeRates\Provider\Management\Service;
 use Maatify\ExchangeRates\Provider\Management\Repository\ProviderQueryRepositoryInterface;
 use Maatify\ExchangeRates\Provider\Management\DTO\ProviderDTO;
 use Maatify\ExchangeRates\Exception\ExchangeRatesNotFoundException;
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 
 final class ProviderQueryService
 {
@@ -39,8 +40,10 @@ final class ProviderQueryService
     }
 
     /**
-     * @param  array<string, string|int>  $columnFilters
+     * @param  array<string, mixed>       $columnFilters
      * @return array{data: list<\Maatify\ExchangeRates\Provider\Management\DTO\ProviderListItemDTO>, pagination: array{page: int, per_page: int, total: int, filtered: int}}
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a filter cannot be used
      */
     public function list(
         int     $page,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\ExchangeRates\Rate\Management\Repository;
 
 use Maatify\ExchangeRates\Rate\Management\DTO\RateDTO;
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 
 interface RateQueryRepositoryInterface
 {
@@ -16,8 +17,10 @@ interface RateQueryRepositoryInterface
     /**
      * Paginated list with optional global search and column filters.
      *
-     * @param  array<string, string|int>  $columnFilters
+     * @param  array<string, mixed>       $columnFilters
      * @return array{data: list<\Maatify\ExchangeRates\Rate\Management\DTO\RateListItemDTO>, pagination: array{page: int, per_page: int, total: int, filtered: int}}
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a filter cannot be used
      */
     public function list(
         int     $page,

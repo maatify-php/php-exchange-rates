@@ -39,6 +39,8 @@ final class ConsumerRateQueryService
      * @param  string   $targetCurrencyCode  ISO 4217 e.g. 'EGP'
      * @param  int|null $providerId          null = first active provider by display_order
      * @return string|null                   Decimal string or null if no rate found
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a code is not a currency code
      */
     public function currentRate(
         string  $baseCurrencyCode,
@@ -62,7 +64,7 @@ final class ConsumerRateQueryService
      * @param  int      $scale               Decimal places in result, 0 to 1000 (default 2)
      * @return string|null                   Converted amount as decimal string, or null if no rate
      *
-     * @throws ExchangeRatesInvalidArgumentException  When the amount or the scale is invalid
+     * @throws ExchangeRatesInvalidArgumentException  When the amount, the scale or a currency code is invalid
      */
     public function convert(
         string  $amount,
@@ -92,6 +94,8 @@ final class ConsumerRateQueryService
 
     /**
      * Return all active rates for a base currency.
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a code is not a currency code
      */
     public function activeRatesForBase(
         string  $baseCurrencyCode,

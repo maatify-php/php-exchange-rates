@@ -15,6 +15,11 @@ final class ExchangeRatesInvalidArgumentException extends InvalidArgumentMaatify
         return new self('ExchangeRates: the connection must throw its errors. Set PDO::ATTR_ERRMODE to PDO::ERRMODE_EXCEPTION.');
     }
 
+    public static function connectionRewritesRows(): self
+    {
+        return new self('ExchangeRates: the connection changes the rows it reads. Leave PDO::ATTR_CASE, PDO::ATTR_ORACLE_NULLS and PDO::ATTR_FETCH_TABLE_NAMES at their defaults.');
+    }
+
     public static function connectionNotMySql(string $driver): self
     {
         return new self('ExchangeRates: the connection must be to MySQL or MariaDB through pdo_mysql, not [' . ShownInput::of($driver) . '].');
@@ -28,6 +33,11 @@ final class ExchangeRatesInvalidArgumentException extends InvalidArgumentMaatify
     public static function invalidId(string $field): self
     {
         return new self("ExchangeRates: field [{$field}] must be a positive integer >= 1.");
+    }
+
+    public static function invalidFlag(string $field): self
+    {
+        return new self("ExchangeRates: field [{$field}] must be 0 or 1.");
     }
 
     public static function invalidDecimal(string $field, string $given): self

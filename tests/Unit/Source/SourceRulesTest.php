@@ -45,6 +45,34 @@ final class SourceRulesTest extends TestCase
         }
     }
 
+    /** Package Building Standard §4: the suffix of a name says what the type is, and the file is named after it. */
+    public function testEveryTypeIsNamedAfterItsKindAndItsFile(): void
+    {
+        $wrong = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::SOURCE, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            self::assertInstanceOf(\SplFileInfo::class, $file);
+            $code = file_get_contents($file->getPathname());
+            self::assertIsString($code);
+            if (preg_match('/^(?:(?:final|abstract|readonly) )*(class|interface|enum|trait) (\w+)/m', $code, $declared) !== 1) {
+                $wrong[] = $file->getFilename() . ' declares no type';
+                continue;
+            }
+            [, $kind, $name] = $declared;
+            $suffix = match (true) {
+                $kind === 'interface'                      => 'Interface',
+                $kind === 'enum'                           => 'Enum',
+                basename($file->getPath()) === 'DTO'       => 'DTO',
+                basename($file->getPath()) === 'Exception' => 'Exception',
+                default                               => '',
+            };
+            if (! str_ends_with($name, $suffix) || $file->getBasename('.php') !== $name) {
+                $wrong[] = $kind . ' ' . $name;
+            }
+        }
+
+        self::assertSame([], $wrong);
+    }
+
     /** @return array<string, array{string}> */
     public static function forbidden(): array
     {

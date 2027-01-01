@@ -1,5 +1,5 @@
 -- ============================================================
---  Maatify ExchangeRates Module — Providers
+--  maatify/php-exchange-rates — Providers
 --  Table  : maa_er_providers
 --  Engine : InnoDB | Charset : utf8mb4_unicode_ci
 -- ============================================================
@@ -13,15 +13,15 @@
 --    Unique key   : code — immutable after creation
 --
 --  display_order:
---    Determines provider priority when customer API is called
---    with providerId = null. Lower value = higher priority.
---    Auto-assigned on create via ScopedOrderingManager
---    (global scope — no scoping column for providers).
+--    Determines provider priority when a rate is read without
+--    naming a provider. Lower value = higher priority.
+--    Auto-assigned on create, at the end (global scope — no
+--    scoping column for providers).
 --    Updated via dedicated updateDisplayOrder() service call only.
 --
 --  Independence:
 --    No FK constraints on any external (host) table.
---    This table is self-contained within the ExchangeRates module.
+--    This table is self-contained within the package.
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS `maa_er_providers` (

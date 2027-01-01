@@ -23,7 +23,8 @@
   ],
   "support": {
     "issues": "https://github.com/maatify-php/php-exchange-rates/issues",
-    "source": "https://github.com/maatify-php/php-exchange-rates"
+    "source": "https://github.com/maatify-php/php-exchange-rates",
+    "security": "https://github.com/maatify-php/php-exchange-rates/blob/main/SECURITY.md"
   },
   "autoload": {
     "psr-4": {

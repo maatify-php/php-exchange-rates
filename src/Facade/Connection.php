@@ -11,7 +11,8 @@ use Maatify\SharedCommon\Infrastructure\SystemClock;
 use PDO;
 
 /**
- * What every facade asks of the connection, and the clock it uses when none is given.
+ * What a facade asks of the connection before it builds its parts, and the clock it uses when none is given.
+ * Each repository asks for more, in {@see \Maatify\ExchangeRates\Repository\Pdo\UsableConnection}.
  *
  * @internal
  */

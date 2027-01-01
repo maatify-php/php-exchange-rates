@@ -11,7 +11,7 @@ use Maatify\ExchangeRates\Exception\ExchangeRatesTransactionException;
  *
  * @internal
  */
-interface WriteTransaction
+interface WriteTransactionInterface
 {
     /**
      * Called before a write reads or locks anything.

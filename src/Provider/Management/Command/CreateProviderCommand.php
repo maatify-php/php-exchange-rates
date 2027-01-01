@@ -9,7 +9,7 @@ use Maatify\ExchangeRates\Common\InputRules;
 /**
  * Self-validating command for creating a new provider.
  *
- * Rules (MODULE_BUILDING_STANDARD §7):
+ * Rules:
  *   - final readonly
  *   - All validation in constructor only
  *   - No business logic

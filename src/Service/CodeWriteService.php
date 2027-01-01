@@ -20,7 +20,7 @@ use Maatify\ExchangeRates\Rate\Management\Repository\Pdo\PdoRateCommandRepositor
 use Maatify\ExchangeRates\Rate\Management\Service\RateCommandService;
 use Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\RateHistoryWriter;
 use Maatify\ExchangeRates\Repository\Pdo\Identities;
-use Maatify\ExchangeRates\Repository\Pdo\WriteTransaction;
+use Maatify\ExchangeRates\Repository\Pdo\WriteTransactionInterface;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 
@@ -37,7 +37,7 @@ final readonly class CodeWriteService
     private RateCommandService $rates;
     private Identities $identities;
 
-    public function __construct(PDO $pdo, private ClockInterface $clock, private WriteTransaction $transaction)
+    public function __construct(PDO $pdo, private ClockInterface $clock, private WriteTransactionInterface $transaction)
     {
         $this->providers  = new ProviderCommandService(new PdoProviderCommandRepository($pdo, $clock, $transaction));
         $this->rates      = new RateCommandService(

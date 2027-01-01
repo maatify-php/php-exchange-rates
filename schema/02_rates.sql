@@ -1,5 +1,5 @@
 -- ============================================================
---  Maatify ExchangeRates Module — Rates
+--  maatify/php-exchange-rates — Rates
 --  Table  : maa_er_rates
 --  Engine : InnoDB | Charset : utf8mb4_unicode_ci
 -- ============================================================
@@ -25,7 +25,7 @@
 --
 --  display_order:
 --    Scoped to provider_id — each provider has its own 1-based ordering.
---    Auto-assigned on create and on restore via ScopedOrderingManager::getNextPosition().
+--    Auto-assigned on create and on restore, at the end of its provider.
 --    Never in CreateRateCommand or UpdateRateCommand.
 --    Updated via dedicated updateDisplayOrder() service call only.
 --

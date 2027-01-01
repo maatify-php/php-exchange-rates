@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Rate\Consumer\Repository\Pdo;
 
+use Maatify\ExchangeRates\Common\InputRules;
 use Maatify\ExchangeRates\Rate\Consumer\Repository\ConsumerRateQueryRepositoryInterface;
 use Maatify\ExchangeRates\Rate\Consumer\DTO\ConsumerRateCollectionDTO;
 use Maatify\ExchangeRates\Rate\Consumer\DTO\ConsumerRateDTO;
+use Maatify\ExchangeRates\Repository\Pdo\UsableConnection;
 use PDO;
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 
 /**
  * Rate queries for consumers.
@@ -27,7 +30,11 @@ use PDO;
  */
 final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositoryInterface
 {
-    public function __construct(private readonly PDO $pdo) {}
+    /** @throws ExchangeRatesInvalidArgumentException for a connection that does not throw its errors or changes the rows it reads */
+    public function __construct(private readonly PDO $pdo)
+    {
+        UsableConnection::assert($pdo);
+    }
 
     public function findCurrentRate(
         string $baseCurrencyCode,
@@ -45,10 +52,15 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
      * one of those is returned as not usable: it or its provider is disabled. Null when there is no such rate.
      *
      * @return array{rate: numeric-string, isUsable: bool}|null
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a code is not a currency code
      */
     public function findPairRate(string $baseCurrencyCode, string $targetCurrencyCode, ?int $providerId): ?array
     {
-        $params = ['base_code' => strtoupper($baseCurrencyCode), 'target_code' => strtoupper($targetCurrencyCode)];
+        $params = [
+            'base_code'   => InputRules::currency('base_currency_code', $baseCurrencyCode),
+            'target_code' => InputRules::currency('target_currency_code', $targetCurrencyCode),
+        ];
 
         $providerFilter = '';
         if ($providerId !== null) {
@@ -86,10 +98,17 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
      * in the same order as the current rate.
      *
      * @return numeric-string|null
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a code is not a currency code or the moment is not one
      */
     public function findRateAt(string $baseCurrencyCode, string $targetCurrencyCode, string $moment, ?int $providerId): ?string
     {
-        $params = ['base_code' => strtoupper($baseCurrencyCode), 'target_code' => strtoupper($targetCurrencyCode)];
+        InputRules::moment('moment', $moment);
+
+        $params = [
+            'base_code'   => InputRules::currency('base_currency_code', $baseCurrencyCode),
+            'target_code' => InputRules::currency('target_currency_code', $targetCurrencyCode),
+        ];
 
         $providerFilter = '';
         if ($providerId !== null) {
@@ -135,7 +154,7 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
         string $baseCurrencyCode,
         ?int   $providerId,
     ): ConsumerRateCollectionDTO {
-        $base   = strtoupper($baseCurrencyCode);
+        $base   = InputRules::currency('base_currency_code', $baseCurrencyCode);
         $params = ['base_code' => $base];
 
         $providerFilter = '';

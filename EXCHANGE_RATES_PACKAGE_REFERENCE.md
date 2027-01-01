@@ -2,13 +2,12 @@
 
 **Package:** `maatify/php-exchange-rates`
 **Namespace root:** `Maatify\ExchangeRates\`
-**Implementation status:** LEGACY / AS-IS — this reference is not a compliance declaration.
+**Implementation status:** unreleased, no version is published. This reference is not a compliance declaration.
 **PHPStan:** level max, zero suppressions
 
-This reference documents the current ExchangeRates implementation. Its
-historical contracts and deviations are retained for compatibility; future
-changes follow the standards recorded in the package's
-[Standards Manifest](docs/php-engineering-standards/STANDARDS_MANIFEST.md).
+This reference documents the current ExchangeRates implementation. Changes
+follow the standards recorded in the package's
+[Standards Manifest](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
 
 ## Source topology
 
@@ -21,9 +20,9 @@ Capabilities:
 - RateHistory
 ```
 
-Each capability holds its `Management/` side. `Rate` also has a `Consumer/` side, which exposes only rates a consumer may use. `Facade/` holds the three [facades](#facades), which serve all the capabilities, and `Service/` the internal service both writing facades use. `Exception/` and `Enum/`, which holds the error codes and the result of a rate update, are shared by the whole package. `Common/` holds internal input rules that several capabilities use, and `Repository/Pdo/` holds what several PDO repositories use: the transaction of a write, the lock on the order, the row behind a code or a pair, and the pages of a list. Neither is public API.
+Each capability holds its `Management/` side. `Rate` also has a `Consumer/` side, which exposes only rates a consumer may use. `Facade/` holds the three [facades](#facades), which serve all the capabilities, and `Service/` the internal service both writing facades use. `Exception/` and `Enum/`, which holds the error codes and the result of a rate update, are shared by the whole package. `Common/` holds internal input rules that several capabilities use, and `Repository/Pdo/` holds what several PDO repositories use: the transaction of a write, the lock on the order, the row behind a code or a pair, the pages of a list and the check of the connection. Neither is public API.
 
-**Operational reads:** in scope. The package owns providers, rates and their history, and the query services of the `Management/` sides list, filter and count them, so an application does not read the tables itself.
+**Operational reads:** in scope. The package owns providers, rates and their history, and the query services of the `Management/` sides list, filter and count them, so an application does not read the tables itself. Their reports are rows and the two counts of a page, `total` and `filtered`. Not provided: aggregates or grouped results, such as a minimum, an average or the changes per period; a filter by target currency on the rate list, whose search covers it; and exports, permissions and screens, which belong to the application.
 
 ---
 
@@ -41,12 +40,13 @@ Each capability holds its `Management/` side. `Rate` also has a `Consumer/` side
 9. [Construction](#9-construction)
 10. [Financial Rules](#10-financial-rules)
 11. [Extension Guide](#11-extension-guide)
+12. [Consumer workflow](#12-consumer-workflow)
 
 ---
 
 ## Facades
 
-The way in for an application that wants rates and nothing more ([ER-DEC-007](docs/decisions/ER-DEC-007-public-facades.md)). They name a provider by its code and a rate by its currencies, so no id is needed. Each is built from a connection:
+The way in for an application that wants rates and nothing more ([ER-DEC-007](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-007-public-facades.md)). They name a provider by its code and a rate by its currencies, so no id is needed. Each is built from a connection:
 
 ```php
 use Maatify\ExchangeRates\Facade\{ExchangeRates, ExchangeRatesInTransaction, ExchangeRatesManager};
@@ -56,9 +56,9 @@ $rates   = ExchangeRates::fromPdo($pdo);                    // reads and convert
 $inside  = ExchangeRatesInTransaction::fromPdo($pdo);       // writes inside your own transaction
 ```
 
-`fromPdo()` takes a `ClockInterface` as a second argument. Without one it uses UTC. It refuses a connection that is not `pdo_mysql` or does not use `PDO::ERRMODE_EXCEPTION`, with `ExchangeRatesInvalidArgumentException`. Autocommit stays on, as in [section 9](#9-construction).
+`fromPdo()` takes a `ClockInterface` as a second argument. Without one it uses UTC. It refuses a connection that is not `pdo_mysql` or does not use `PDO::ERRMODE_EXCEPTION`, or that changes the rows it reads, with `ExchangeRatesInvalidArgumentException`. Autocommit stays on, as in [section 9](#9-construction).
 
-A code and a currency are accepted in any case and with spaces around them. A `DateTimeImmutable` is moved to the time zone of the clock and stored to the second. With a zone that has summer time, the order of two moments inside the hour that comes twice is not kept.
+A code and a currency are accepted in any case and with spaces around them. A provider code is compared as its column compares it, so accents do not tell two codes apart. A `DateTimeImmutable` is moved to the time zone of the clock and stored to the second. With a zone that has summer time, the order of two moments inside the hour that comes twice is not kept.
 
 ### `ExchangeRates`
 
@@ -70,11 +70,11 @@ Reads only a rate that is enabled and not deleted, of a provider that is enabled
 | `rateAt(string $from, string $to, DateTimeImmutable $at, ?string $provider = null)` | The latest value at or before `$at`, of the first such provider that had one, or `null`. It reads the history, by the rows that answer current reads now |
 | `convert(string $amount, string $from, string $to, ?string $provider = null, int $scale = 2, RoundingMode $rounding = RoundingMode::HalfAwayFromZero)` | A decimal string with `$scale` places |
 
-- `convert()` computes the exact product and then rounds it ([ER-DEC-008](docs/decisions/ER-DEC-008-rounding.md)). `ConsumerRateQueryService::convert()` cuts instead, and stays as it is.
+- `convert()` computes the exact product and then rounds it ([ER-DEC-008](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-008-rounding.md)). `ConsumerRateQueryService::convert()` cuts instead, and stays as it is.
 - A currency into itself is the amount rounded. No rate and no provider is looked up.
 - The opposite pair is never computed.
 - With no rate, `convert()` throws `ExchangeRatesNotFoundException`. When a rate exists but it or its provider is disabled, it throws `ExchangeRatesConflictException` instead, which says so.
-- A provider code that does not exist is not found, in all three methods; a deleted or disabled provider has no rate to read.
+- A provider code that does not exist is not found, in all three methods, except when `convert()` is given one currency twice; a deleted or disabled provider has no rate to read.
 
 ### `ExchangeRatesManager`
 
@@ -130,11 +130,11 @@ try {
 ## 1. Design Rules
 
 ### Independence guarantee
-This module has **zero FK dependencies on host tables**.
+The package has **zero FK dependencies on host tables**.
 
 - `base_currency_code` and `target_currency_code` are plain `CHAR(3)` ISO 4217 strings.
-- The host is responsible for validating that a code exists in its `currencies` table before passing it to this module.
-- No JOIN on host tables anywhere in the module.
+- The host is responsible for validating that a code exists in its `currencies` table before passing it to the package.
+- No JOIN on host tables anywhere in the package.
 
 ### Rate convention
 ```
@@ -177,7 +177,7 @@ A soft-deleted `(base, target, provider_id)` triple **cannot be recreated** — 
 
 ### The current rate and its history
 
-The history of a rate is ordered by `recorded_at`, and of two values of one second the one written last comes after. The current rate, `maa_er_rates.rate`, is the value of the latest moment ([ER-DEC-005](docs/decisions/ER-DEC-005-which-rate-is-the-current-one.md)). So `updateRate()` answers with a `RateUpdateResultEnum`:
+The history of a rate is ordered by `recorded_at`, and of two values of one second the one written last comes after. The current rate, `maa_er_rates.rate`, is the value of the latest moment ([ER-DEC-005](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-005-which-rate-is-the-current-one.md)). So `updateRate()` answers with a `RateUpdateResultEnum`:
 
 | The value sent | What is saved | Result |
 |---|---|---|
@@ -194,7 +194,7 @@ The history of a rate is ordered by `recorded_at`, and of two values of one seco
 
 ### Restore
 
-`restore()` of a provider or a rate undoes a soft delete ([ER-DEC-006](docs/decisions/ER-DEC-006-restore.md)):
+`restore()` of a provider or a rate undoes a soft delete ([ER-DEC-006](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-006-restore.md)):
 
 - The row comes back **inactive**, in the place after the last one, with its value and its history. Enable it with `updateStatus()` when its value may be used again.
 - A rate of a deleted provider is refused with `ExchangeRatesConflictException`, also when the rate itself is not deleted. Restore the provider first: that restores none of its rates and deletes none.
@@ -202,7 +202,7 @@ The history of a rate is ordered by `recorded_at`, and of two values of one seco
 
 ### Pages
 
-Every `list…()` method answers with the same shape:
+`list()`, `listByRateId()` and `listByPair()` answer with the same shape:
 
 ```php
 [
@@ -215,6 +215,24 @@ Every `list…()` method answers with the same shape:
 - A page number or a page size below 1 is read as 1. A page after the last one is empty and keeps its number.
 - `RateHistoryQueryService::list()` gives at most 100 rows a page. The other lists have no upper limit, so the application sets one.
 - Rows with the same place or the same moment are ordered by `id`, so a row is never repeated on the next page while the data stays the same.
+- A provider, rate or history DTO serializes to JSON with its property names in snake_case, and a collection as the list of its items. `ConsumerRateDTO` is shown in [section 8](#8-consumer--rate).
+
+### Filters and search
+
+The `list()` methods of the three query services take a search text and column filters.
+
+- A filter that is absent, `null` or a blank string is not applied. Keys that a list does not name are not read.
+- A value a filter cannot use is refused with `ExchangeRatesInvalidArgumentException`, so a value is never read as another one. Each list names its filters and their values below.
+- The search finds its text, without the spaces around it, anywhere in the columns it covers. Every character stands for itself, `%` and `_` included. A blank search is not applied.
+- Text filters and the search compare as the columns do (`utf8mb4_unicode_ci`), so case and accents do not count.
+- The PDO repositories check the filters. A query repository of your own must check them too.
+
+| Kind of filter | Accepted |
+|---|---|
+| Id | A positive integer, or its digits without a sign or a leading zero |
+| Flag | `0`, `1`, `'0'`, `'1'`, `false` or `true` |
+| Text | A string or an integer |
+| Moment | A real date and time as `Y-m-d H:i:s`; spaces around it are dropped |
 
 ### Financial precision
 - All rate values are `DECIMAL(24,10)` in MySQL
@@ -285,13 +303,13 @@ The index `(rate_id, recorded_at)` serves every new value, which reads the lates
 
 ## 3. Exceptions
 
-Three kinds of exception leave the package ([ER-DEC-003](docs/decisions/ER-DEC-003-exceptions-that-leave-the-package.md)):
+Three kinds of exception leave the package ([ER-DEC-003](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-003-exceptions-that-leave-the-package.md)):
 
 - **Its own**, for every condition it knows. They implement `ExchangeRatesExceptionInterface` and are built on `maatify/exceptions`, so they are also `MaatifyException`.
 - **Those of `maatify/php-persistence`**, unchanged, from the transactions, the ordering and the pages it runs. They implement `PhpPersistenceExceptionInterface` and are `MaatifyException` too. They mean that the database or the connection did not do what the package asked, for example `PaginationExecutionException` when a count cannot be read, so they are not answers to a wrong input.
 - **`PDOException`**, unchanged, for a database failure it does not expect, such as a lost connection.
 
-Input that a column cannot hold is refused before it reaches the database.
+A value to be stored that a column cannot hold is refused before it reaches the database, and so is a currency code, a moment, an id filter or a flag that a read cannot use. A name and a search text to look up, and the code given to `getByCode()` or `findByCode()`, are only compared with what is stored, so one that nothing matches finds nothing.
 
 ### Answering from the type
 
@@ -323,7 +341,7 @@ Catch `ExchangeRatesExceptionInterface` instead to handle this package alone. A 
 | Class | Named constructors | When thrown |
 |---|---|---|
 | `ExchangeRatesNotFoundException` | `withId(int, ?Throwable)` `withCode(string)` `withPair(string, string)` `withRateId(int)` `providerByCode(string)` `rateOfProvider(string, string, string)` `noRate(string, string)` | The record is missing or deleted; also a rate created for a provider that does not exist, and a conversion without a rate |
-| `ExchangeRatesInvalidArgumentException` | `emptyField(string)` `invalidId(string)` `invalidText(string)` `invalidDecimal(string, string)` `invalidAmount(string)` `invalidCurrencyCode(string, string)` `sameCurrencyPair()` `rateMustBePositive(string)` `rateTooLarge(string, string)` `invalidDatetime(string, string)` `momentInTheFuture(string, string)` `fieldTooLong(string, int)` `fieldTooLarge(string, int)` `invalidScale(int, int)` `connectionNotThrowing()` `connectionNotMySql(string)` | Invalid value in any command or input, or a connection a facade cannot use |
+| `ExchangeRatesInvalidArgumentException` | `emptyField(string)` `invalidId(string)` `invalidText(string)` `invalidDecimal(string, string)` `invalidAmount(string)` `invalidCurrencyCode(string, string)` `sameCurrencyPair()` `rateMustBePositive(string)` `rateTooLarge(string, string)` `invalidDatetime(string, string)` `momentInTheFuture(string, string)` `fieldTooLong(string, int)` `fieldTooLarge(string, int)` `invalidScale(int, int)` `invalidFlag(string)` `connectionNotThrowing()` `connectionNotMySql(string)` `connectionRewritesRows()` | Invalid value in any command or input, or a connection a facade or a repository cannot use |
 | `ExchangeRatesCodeAlreadyExistsException` | `withCode(string, ?Throwable)` `withPair(string, string, int, ?Throwable)` `ofDeletedProvider(string, ?Throwable)` | Duplicate provider code or duplicate pair and provider. The `PDOException` that proves it is the previous exception |
 | `ExchangeRatesConflictException` | `providerIsDeleted(int)` `providerIsInactive(int)` `rateValueUnchanged(int)` `rateOfDeletedProvider(int, int)` `providerCodeIsDeleted(string)` `providerCodeIsDisabled(string)` `rateIsDisabled(string, string)` `rateOfCodeIsDeleted(string, string, string)` | The current state of the provider or the rate does not allow the change |
 | `ExchangeRatesStorageException` | `orderIsBusy()` | Another write kept changing the display order for more than 5 seconds. Nothing was written, and `isRetryable()` is true |
@@ -340,6 +358,7 @@ Catch `ExchangeRatesExceptionInterface` instead to handle this package alone. A 
 | Rate | Digits with up to 10 decimal places, above zero and below 100000000000000 |
 | Amount in `convert()` | Digits, with decimal places if needed |
 | Scale in `convert()` | 0 to `ConsumerRateQueryService::MAX_SCALE`, which is 1000 |
+| Column filters of a `list()` | See [Filters and search](#filters-and-search) |
 | `recordedAt`, `atDatetime` | A real date and time as `Y-m-d H:i:s`, from year 1 to 9999. No time zone takes part, so an hour that a zone skips once a year is accepted. A `recordedAt` after the time of the clock is refused by `RateCommandService` |
 
 ---
@@ -348,7 +367,7 @@ Catch `ExchangeRatesExceptionInterface` instead to handle this package alone. A 
 
 ### Who owns the transaction
 
-The package does ([ER-DEC-004](docs/decisions/ER-DEC-004-the-package-owns-its-transactions.md)). Every method of `ProviderCommandService`, `RateCommandService` and `ExchangeRatesManager` is one complete write: it begins a transaction, commits it, and rolls it back when anything fails. The caller begins and commits nothing. A caller who owns the transaction uses [`ExchangeRatesInTransaction`](#exchangeratesintransaction).
+The package does ([ER-DEC-004](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-004-the-package-owns-its-transactions.md)). Every method of `ProviderCommandService`, `RateCommandService` and `ExchangeRatesManager` is one complete write: it begins a transaction, commits it, and rolls it back when anything fails. The caller begins and commits nothing. A caller who owns the transaction uses [`ExchangeRatesInTransaction`](#exchangeratesintransaction).
 
 A write called while a transaction is open on the same connection throws `ExchangeRatesTransactionException` before it reads or writes. Joining that transaction would report a change as saved while its owner can still roll it back. The queries have no such rule and run anywhere.
 
@@ -413,8 +432,8 @@ Every method of the two command repositories is one complete write and throws `E
 | Method | Returns | Notes |
 |---|---|---|
 | `findById(int $id)` | `?ProviderDTO` | **Includes soft-deleted rows.** Returns `null` only when id does not exist. Caller must check `$dto->deletedAt`. |
-| `findByCode(string $code)` | `?ProviderDTO` | Excludes soft-deleted |
-| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array` | See [Pages](#pages) |
+| `findByCode(string $code)` | `?ProviderDTO` | Excludes soft-deleted. The code is trimmed and made uppercase, then compared as the column compares it |
+| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array` | See [Pages](#pages). Throws `ExchangeRatesInvalidArgumentException` for a filter it cannot use |
 
 ### DTOs
 
@@ -464,17 +483,19 @@ public function __construct(
 | Method | Throws | Notes |
 |---|---|---|
 | `getById(int $id): ProviderDTO` | `ExchangeRatesNotFoundException` | |
-| `getByCode(string $code): ProviderDTO` | `ExchangeRatesNotFoundException` | |
-| `list(...): array` | — | |
+| `getByCode(string $code): ProviderDTO` | `ExchangeRatesNotFoundException` | The code is trimmed and made uppercase, then compared as the column compares it |
+| `list(int $page, int $perPage, ?string $globalSearch = null, array $columnFilters = []): array` | `ExchangeRatesInvalidArgumentException` | For a filter that cannot be used; see [Filters and search](#filters-and-search) |
 
 ### Column filters for `list()`
 
 | Key | Type | Behaviour |
 |---|---|---|
-| `is_active` | `int` (0 or 1) | Filter by status |
-| `deleted` | `int` (0 or 1) | `1` = show only deleted; `0` = exclude deleted (default) |
+| `name` | Text | The whole name, compared as the column compares it; spaces before it count |
+| `code` | Text | The whole code; trimmed and made uppercase |
+| `is_active` | Flag | Filter by status |
+| `deleted` | Flag | `1` = show only deleted; `0` = exclude deleted (default) |
 
-Global search: matches `name` and `code` via separate named placeholders (`:global_name`, `:global_code`).
+The search covers `name` and `code`. See [Filters and search](#filters-and-search).
 
 ---
 
@@ -520,8 +541,40 @@ new UpdateRateCommand(
 #### `RateQueryRepositoryInterface`
 | Method | Returns | Notes |
 |---|---|---|
-| `findById(int $id)` | `?RateDTO` | JOINs provider name/code |
-| `list(...)` | `array` | See [Pages](#pages) |
+| `findById(int $id)` | `?RateDTO` | JOINs provider name/code. **Includes soft-deleted rows** |
+| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array` | See [Pages](#pages). Throws `ExchangeRatesInvalidArgumentException` for a filter it cannot use |
+
+### DTOs
+
+#### `RateDTO`
+```php
+$dto->id                  // int
+$dto->providerId          // int
+$dto->providerName        // string
+$dto->providerCode        // string
+$dto->baseCurrencyCode    // string
+$dto->targetCurrencyCode  // string
+$dto->rate                // string
+$dto->isActive            // bool
+$dto->displayOrder        // int
+$dto->createdAt           // string 'Y-m-d H:i:s'
+$dto->updatedAt           // ?string
+$dto->deletedAt           // ?string — null means not deleted
+```
+
+#### `RateListItemDTO`
+```php
+$dto->id                  // int
+$dto->providerId          // int
+$dto->providerName        // string
+$dto->baseCurrencyCode    // string
+$dto->targetCurrencyCode  // string
+$dto->rate                // string
+$dto->isActive            // bool
+$dto->displayOrder        // int
+```
+
+`ProviderCollectionDTO`, `RateCollectionDTO` and `RateHistoryCollectionDTO` hold a list of items, iterate it and serialize as it. No method of the package returns them.
 
 ### Services
 
@@ -535,16 +588,22 @@ new UpdateRateCommand(
 | `softDelete(int $id): void` | `ExchangeRatesNotFoundException` | |
 | `restore(int $id): void` | `ExchangeRatesNotFoundException` `ExchangeRatesConflictException` | See [Restore](#restore) |
 
+#### `RateQueryService`
+| Method | Throws | Notes |
+|---|---|---|
+| `getById(int $id): RateDTO` | `ExchangeRatesNotFoundException` | Includes soft-deleted rows, with the name and code of the provider |
+| `list(int $page, int $perPage, ?string $globalSearch = null, array $columnFilters = []): array` | `ExchangeRatesInvalidArgumentException` | `RateListItemDTO` rows; see [Pages](#pages) and the filters below |
+
 ### Column filters for `list()`
 
 | Key | Type | Behaviour |
 |---|---|---|
-| `provider_id` | `int` | Filter by provider |
-| `is_active` | `int` (0 or 1) | Filter by status |
-| `base_currency_code` | `string` | Exact match (uppercased) |
-| `deleted` | `int` (0 or 1) | Soft-delete filter (default: exclude deleted) |
+| `provider_id` | Id | Filter by provider |
+| `is_active` | Flag | Filter by status |
+| `base_currency_code` | Text | The whole code; trimmed and made uppercase |
+| `deleted` | Flag | Soft-delete filter (default: exclude deleted) |
 
-Global search: matches `base_currency_code` and `target_currency_code` via `:global_base`, `:global_target`.
+The search covers `base_currency_code` and `target_currency_code`. See [Filters and search](#filters-and-search).
 
 ---
 
@@ -557,14 +616,37 @@ Read-only. Written automatically by `PdoRateCommandRepository`.
 | Method | Throws | Notes |
 |---|---|---|
 | `listByRateId(int $rateId, int $page = 1, int $perPage = 20): array` | — | Ordered by `recorded_at DESC`, then `id DESC`. See [Pages](#pages) |
-| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters): array` | — | The whole history, at most 100 rows a page. Same order |
-| `listByPair(string, string, int, int, ?int): array` | — | All providers unless scoped. Same order |
-| `findRateAt(string, string, string, ?int): ?string` | `ExchangeRatesInvalidArgumentException` | Validates the moment; see [Accepted input](#accepted-input). Of two values of one second, the one written last |
+| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters): array` | `ExchangeRatesInvalidArgumentException` | The whole history, at most 100 rows a page. Same order. Throws for a filter that cannot be used |
+| `listByPair(string, string, int, int, ?int): array` | `ExchangeRatesInvalidArgumentException` | All providers unless scoped. Same order. Throws when a code is not a currency code |
+| `findRateAt(string, string, string, ?int): ?string` | `ExchangeRatesInvalidArgumentException` | Validates the codes and the moment; see [Accepted input](#accepted-input). Of two values of one second, the one written last |
+
+### Column filters for `list()`
+
+| Key | Type | Behaviour |
+|---|---|---|
+| `id` | Id | One history row |
+| `rate_id` | Id | The history of one rate |
+| `provider_id` | Id | The history of one provider |
+| `base_currency_code`, `target_currency_code` | Text | The whole code; trimmed and made uppercase |
+| `recorded_from`, `recorded_to` | Moment | `recorded_at` from, and up to, this moment; both included |
+
+The search covers `base_currency_code` and `target_currency_code`. See [Filters and search](#filters-and-search).
+
+### `RateHistoryQueryRepositoryInterface`
+
+`PdoRateHistoryQueryRepository` implements it. The service checks only the moment of `findRateAt()`, so an implementation of your own checks what else it takes.
+
+| Method | Returns |
+|---|---|
+| `listByRateId(int $rateId, int $page, int $perPage)` | `array`; see [Pages](#pages) |
+| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array`; see [Pages](#pages) |
+| `listByPair(string $base, string $target, int $page, int $perPage, ?int $providerId)` | `array`; see [Pages](#pages) |
+| `findRateAt(string $base, string $target, string $atDatetime, ?int $providerId)` | The value at or before the moment, or `null` |
 
 ### `RateHistoryWriter`
 `Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\RateHistoryWriter`
 
-Writes the history rows. **Not a public service** — called only by `PdoRateCommandRepository`.
+Writes the history rows. **Not a public service** — called only by `PdoRateCommandRepository`. Give it the connection of that repository, so the history row is saved in the same transaction as the rate.
 
 | Method | Signature | Notes |
 |---|---|---|
@@ -599,6 +681,7 @@ $rate = $service->currentRate(
     providerId:         null,  // null = first active provider by p.display_order ASC
 );
 // Returns: '48.7500000000' or null
+// Throws: ExchangeRatesInvalidArgumentException — if a code is not a currency code
 ```
 
 #### `convert()`
@@ -611,10 +694,19 @@ $egp = $service->convert(
     scale:              2,
 );
 // Returns: '4875.00' or null
-// Throws: ExchangeRatesInvalidArgumentException — if the amount or the scale is invalid
+// Throws: ExchangeRatesInvalidArgumentException — if the amount, the scale or a currency code is invalid
 ```
 
 Uses `bcmul($amount, $rate, $scale)` — never float multiplication. The product is cut at the scale; `ExchangeRates::convert()` rounds instead.
+
+#### `ConsumerRateQueryRepositoryInterface`
+
+| Method | Returns |
+|---|---|
+| `findCurrentRate(string $base, string $target, ?int $providerId)` | The rate as a numeric string, or `null` |
+| `listActiveForBase(string $base, ?int $providerId)` | `ConsumerRateCollectionDTO` |
+
+The service hands the currency codes on. An implementation takes them by the rule of [Accepted input](#accepted-input) and refuses another text with `ExchangeRatesInvalidArgumentException`.
 
 #### `PdoConsumerRateQueryRepository`
 
@@ -626,6 +718,9 @@ Beside its interface it has two reads that `ExchangeRates` uses:
 | `findPairRate(string $base, string $target, ?int $providerId)` | `['rate' => …, 'isUsable' => bool]` in one read: the first usable rate, or one that is disabled when there is no usable one, or `null` when the pair has none |
 
 #### `activeRatesForBase()`
+
+Returns a `ConsumerRateCollectionDTO`, which iterates `ConsumerRateDTO` items and serializes as their list. Throws `ExchangeRatesInvalidArgumentException` when the code is not a currency code.
+
 ```php
 $collection = $service->activeRatesForBase('USD', null);
 
@@ -658,7 +753,9 @@ $dto->providerId          // int — internal only
 
 The package ships no container configuration. Use a [facade](#facades), build the services directly, or wire the same classes in the application's own container.
 
-The connection must use `PDO::ERRMODE_EXCEPTION`, the default of PHP. In another mode a write would not notice a silent failure. Autocommit stays on, the default of MySQL and MariaDB: with it off, a read opens a transaction by itself, and the next write is refused.
+The connection must use `PDO::ERRMODE_EXCEPTION`, the default of PHP. In another mode a write would not notice a silent failure. Autocommit stays on, the default of MySQL and MariaDB: with it off, a read opens a transaction by itself, later reads keep seeing its data until a commit, and a write that owns its transaction is refused.
+
+The repositories read their rows by column name and take a `NULL` for "not deleted", so `PDO::ATTR_CASE`, `PDO::ATTR_ORACLE_NULLS` and `PDO::ATTR_FETCH_TABLE_NAMES` stay at their defaults. Every PDO repository, and so every facade, refuses a connection that keeps errors silent or only warns of them, or has `CASE_UPPER`, `NULL_TO_STRING` or table names, when it is built. The check runs then, so do not change these settings afterwards.
 
 ```php
 use Maatify\ExchangeRates\Provider\Management\Repository\Pdo\{PdoProviderCommandRepository, PdoProviderQueryRepository};
@@ -769,5 +866,20 @@ $consumerRateQueryService = new ConsumerRateQueryService(new MyCachedRateReposit
 
 ---
 
-*The error codes `EXCHANGE_RATES_STORAGE_FAILURE` and `EXCHANGE_RATES_TRANSACTION_ALREADY_OPEN` are the cases `StorageFailure` and `TransactionAlreadyOpen` of `Enum\ExchangeRatesErrorCodeEnum`. This reference covers the complete public API of `maatify/php-exchange-rates`.*
+## 12. Consumer workflow
+
+```text
+Host input → facade or service → transaction and locks of a write → tables of the package → result
+```
+
+1. **Input.** The application gives a provider code, two currency codes, a rate as a string and, for a value from a feed, the moment the provider published it. It checks its own permissions first, and that the currency codes are its own.
+2. **Write.** `ExchangeRatesManager::setRate()`, or `RateCommandService`, validates the input, then runs one transaction: it locks the provider, decides from the stored rows, and writes the rate and its history.
+3. **Result.** `setRate()` and `updateRate()` return a `RateUpdateResultEnum`, which says what the call did with the value. A refused write throws; [Exceptions](#3-exceptions) lists what and when.
+4. **Read.** `ExchangeRates` reads and converts with the enabled rates. The `Management/` query services list, filter and count for the application's own screens.
+
+Runnable versions are in [`examples/`](examples/), and the [Usage Guide](docs/guides/USAGE_GUIDE.md) walks through them.
+
+---
+
+*The error codes `EXCHANGE_RATES_STORAGE_FAILURE` and `EXCHANGE_RATES_TRANSACTION_ALREADY_OPEN` are the cases `StorageFailure` and `TransactionAlreadyOpen` of `Enum\ExchangeRatesErrorCodeEnum`, and `EXCHANGE_RATES_TRANSACTION_NOT_OPEN` is its case `TransactionNotOpen`. `getValue()` gives the code of a case. This reference covers the complete public API of `maatify/php-exchange-rates`.*
 *For changes between versions, see `CHANGELOG.md`.*

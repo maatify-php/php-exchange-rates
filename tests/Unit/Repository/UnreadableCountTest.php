@@ -12,7 +12,7 @@ use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** On a connection that does not throw, a failed count is still an error and never a total of zero. */
+/** A count query that answers with false is still an error and never a total of zero. */
 final class UnreadableCountTest extends TestCase
 {
     /** @return array<string, array{\Closure(PDO): mixed}> */

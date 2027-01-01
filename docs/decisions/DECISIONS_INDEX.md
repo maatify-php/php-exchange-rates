@@ -14,3 +14,5 @@ This file is the root Decision Index of the repository.
 | ER-DEC-006 | Restore | ACTIVE | How a soft-deleted provider or rate comes back | [ER-DEC-006-restore.md](ER-DEC-006-restore.md) | [Package Reference §1](../../EXCHANGE_RATES_PACKAGE_REFERENCE.md#restore) | None | None |
 | ER-DEC-007 | Three Public Facades, Reading Apart From Writing | ACTIVE | Public entry points / Transaction owner of a write made through them | [ER-DEC-007-public-facades.md](ER-DEC-007-public-facades.md) | [Package Reference: Facades](../../EXCHANGE_RATES_PACKAGE_REFERENCE.md#facades) | None | None |
 | ER-DEC-008 | Rounding of a Conversion | ACTIVE | The decimal places of a converted amount | [ER-DEC-008-rounding.md](ER-DEC-008-rounding.md) | [Package Reference: Facades](../../EXCHANGE_RATES_PACKAGE_REFERENCE.md#facades) | None | None |
+
+The parts of ER-DEC-001 that concern a Host repository ended when the package moved to this repository; see the [review in the record](ER-DEC-001-independent-package-governance.md#review).
