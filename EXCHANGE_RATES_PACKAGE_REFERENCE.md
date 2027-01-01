@@ -541,6 +541,38 @@ new UpdateRateCommand(
 | `findById(int $id)` | `?RateDTO` | JOINs provider name/code |
 | `list(...)` | `array` | See [Pages](#pages) |
 
+### DTOs
+
+#### `RateDTO`
+```php
+$dto->id                  // int
+$dto->providerId          // int
+$dto->providerName        // string
+$dto->providerCode        // string
+$dto->baseCurrencyCode    // string
+$dto->targetCurrencyCode  // string
+$dto->rate                // string
+$dto->isActive            // bool
+$dto->displayOrder        // int
+$dto->createdAt           // string 'Y-m-d H:i:s'
+$dto->updatedAt           // ?string
+$dto->deletedAt           // ?string — null means not deleted
+```
+
+#### `RateListItemDTO`
+```php
+$dto->id                  // int
+$dto->providerId          // int
+$dto->providerName        // string
+$dto->baseCurrencyCode    // string
+$dto->targetCurrencyCode  // string
+$dto->rate                // string
+$dto->isActive            // bool
+$dto->displayOrder        // int
+```
+
+`ProviderCollectionDTO`, `RateCollectionDTO` and `RateHistoryCollectionDTO` hold a list of items, iterate it and serialize as it. No method of the package returns them.
+
 ### Services
 
 #### `RateCommandService`
@@ -646,6 +678,13 @@ $egp = $service->convert(
 
 Uses `bcmul($amount, $rate, $scale)` — never float multiplication. The product is cut at the scale; `ExchangeRates::convert()` rounds instead.
 
+#### `ConsumerRateQueryRepositoryInterface`
+
+| Method | Returns |
+|---|---|
+| `findCurrentRate(string $base, string $target, ?int $providerId)` | The rate as a numeric string, or `null` |
+| `listActiveForBase(string $base, ?int $providerId)` | `ConsumerRateCollectionDTO` |
+
 #### `PdoConsumerRateQueryRepository`
 
 Beside its interface it has two reads that `ExchangeRates` uses:
@@ -656,6 +695,9 @@ Beside its interface it has two reads that `ExchangeRates` uses:
 | `findPairRate(string $base, string $target, ?int $providerId)` | `['rate' => …, 'isUsable' => bool]` in one read: the first usable rate, or one that is disabled when there is no usable one, or `null` when the pair has none |
 
 #### `activeRatesForBase()`
+
+Returns a `ConsumerRateCollectionDTO`, which iterates `ConsumerRateDTO` items and serializes as their list.
+
 ```php
 $collection = $service->activeRatesForBase('USD', null);
 
@@ -814,5 +856,5 @@ Runnable versions are in [`examples/`](examples/), and the [Usage Guide](docs/gu
 
 ---
 
-*The error codes `EXCHANGE_RATES_STORAGE_FAILURE` and `EXCHANGE_RATES_TRANSACTION_ALREADY_OPEN` are the cases `StorageFailure` and `TransactionAlreadyOpen` of `Enum\ExchangeRatesErrorCodeEnum`. This reference covers the complete public API of `maatify/php-exchange-rates`.*
+*The error codes `EXCHANGE_RATES_STORAGE_FAILURE` and `EXCHANGE_RATES_TRANSACTION_ALREADY_OPEN` are the cases `StorageFailure` and `TransactionAlreadyOpen` of `Enum\ExchangeRatesErrorCodeEnum`, and `EXCHANGE_RATES_TRANSACTION_NOT_OPEN` is its case `TransactionNotOpen`. `getValue()` gives the code of a case. This reference covers the complete public API of `maatify/php-exchange-rates`.*
 *For changes between versions, see `CHANGELOG.md`.*
