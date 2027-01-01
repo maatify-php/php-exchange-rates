@@ -30,6 +30,11 @@ final class ExchangeRatesInvalidArgumentException extends InvalidArgumentMaatify
         return new self("ExchangeRates: field [{$field}] must be a positive integer >= 1.");
     }
 
+    public static function invalidFlag(string $field): self
+    {
+        return new self("ExchangeRates: field [{$field}] must be 0 or 1.");
+    }
+
     public static function invalidDecimal(string $field, string $given): self
     {
         $given = ShownInput::of($given);

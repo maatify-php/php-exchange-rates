@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Provider\Management\Repository\Pdo;
 
+use Maatify\ExchangeRates\Common\ColumnFilters;
 use Maatify\ExchangeRates\Provider\Management\Repository\ProviderQueryRepositoryInterface;
 use Maatify\ExchangeRates\Provider\Management\DTO\ProviderDTO;
 use Maatify\ExchangeRates\Provider\Management\DTO\ProviderListItemDTO;
+use Maatify\ExchangeRates\Repository\Pdo\LikePattern;
 use Maatify\ExchangeRates\Repository\Pdo\PageReader;
 use Maatify\PhpPersistence\Pagination\Config\PaginationConfig;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
@@ -81,7 +83,7 @@ final class PdoProviderQueryRepository implements ProviderQueryRepositoryInterfa
     // =========================================================
 
     /**
-     * @param  array<string, string|int>  $columnFilters
+     * @param  array<string, mixed>       $columnFilters
      * @return array{data: list<ProviderListItemDTO>, pagination: array{page: int, per_page: int, total: int, filtered: int}}
      */
     public function list(
@@ -90,42 +92,40 @@ final class PdoProviderQueryRepository implements ProviderQueryRepositoryInterfa
         ?string $globalSearch,
         array   $columnFilters,
     ): array {
-        $where  = [];
-        $params = [];
+        $filters = new ColumnFilters($columnFilters);
+        $where   = [];
+        $params  = [];
 
         if ($globalSearch !== null && trim($globalSearch) !== '') {
             // Each column gets its own named placeholder — PDO does not allow
             // reuse of the same placeholder within a single statement.
-            $where[]              = '(`p`.`name` LIKE :global_name OR `p`.`code` LIKE :global_code)';
-            $searchVal            = '%' . trim($globalSearch) . '%';
+            $where[]               = "(`p`.`name` LIKE :global_name ESCAPE '!' OR `p`.`code` LIKE :global_code ESCAPE '!')";
+            $searchVal             = LikePattern::contains(trim($globalSearch));
             $params['global_name'] = $searchVal;
             $params['global_code'] = $searchVal;
         }
 
-        if (isset($columnFilters['name'])) {
-            $where[]             = '`p`.`name` = :name';
-            $params['name'] = (string) $columnFilters['name'];
+        $name = $filters->text('name');
+        if ($name !== null) {
+            $where[]        = '`p`.`name` = :name';
+            $params['name'] = $name;
         }
 
-        if (isset($columnFilters['code'])) {
-            $where[]             = '`p`.`code` = :code';
-            $params['code'] = (string) $columnFilters['code'];
+        $code = $filters->text('code');
+        if ($code !== null) {
+            $where[]        = '`p`.`code` = :code';
+            $params['code'] = strtoupper(trim($code));
         }
 
-        if (isset($columnFilters['is_active'])) {
+        $isActive = $filters->flag('is_active');
+        if ($isActive !== null) {
             $where[]             = '`p`.`is_active` = :is_active';
-            $params['is_active'] = (int) $columnFilters['is_active'];
+            $params['is_active'] = $isActive;
         }
 
-        if (isset($columnFilters['deleted'])) {
-            $deletedFilter = (int) $columnFilters['deleted'];
-
-            $where[] = $deletedFilter === 1
-                ? 'p.deleted_at IS NOT NULL'
-                : 'p.deleted_at IS NULL';
-        } else {
-            $where[] = 'p.deleted_at IS NULL';
-        }
+        $where[] = $filters->flag('deleted') === 1
+            ? 'p.deleted_at IS NOT NULL'
+            : 'p.deleted_at IS NULL';
 
         // $where always contains at least the deleted_at condition — never empty.
         $whereSql = 'WHERE ' . implode(' AND ', $where);

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo;
 
+use Maatify\ExchangeRates\Common\ColumnFilters;
 use Maatify\ExchangeRates\RateHistory\Management\Repository\RateHistoryQueryRepositoryInterface;
 use Maatify\ExchangeRates\RateHistory\Management\DTO\RateHistoryListItemDTO;
+use Maatify\ExchangeRates\Repository\Pdo\LikePattern;
 use Maatify\ExchangeRates\Repository\Pdo\PageReader;
 use Maatify\PhpPersistence\Pagination\Config\PaginationConfig;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
@@ -62,82 +64,48 @@ final class PdoRateHistoryQueryRepository implements RateHistoryQueryRepositoryI
         ?string $globalSearch,
         array $columnFilters,
     ): array {
-        $where = [];
-        $params = [];
+        $filters = new ColumnFilters($columnFilters);
+        $where   = [];
+        $params  = [];
 
         if ($globalSearch !== null && trim($globalSearch) !== '') {
-            $search = '%' . trim($globalSearch) . '%';
+            $search = LikePattern::contains(trim($globalSearch));
 
-            $where[] = '(
-            `h`.`base_currency_code` LIKE :global_search_base_currency_code
-            OR `h`.`target_currency_code` LIKE :global_search_target_currency_code
-        )';
+            $where[] = "(
+            `h`.`base_currency_code` LIKE :global_search_base_currency_code ESCAPE '!'
+            OR `h`.`target_currency_code` LIKE :global_search_target_currency_code ESCAPE '!'
+        )";
 
-            $params['global_search_base_currency_code'] = $search;
+            $params['global_search_base_currency_code']   = $search;
             $params['global_search_target_currency_code'] = $search;
         }
 
-        if (array_key_exists('id', $columnFilters)) {
-            $idRaw = $columnFilters['id'];
-
-            if (is_scalar($idRaw) && is_numeric($idRaw)) {
-                $where[] = '`h`.`id` = :id';
-                $params['id'] = (int) $idRaw;
+        foreach (['id', 'rate_id', 'provider_id'] as $column) {
+            $id = $filters->id($column);
+            if ($id !== null) {
+                $where[]         = "`h`.`{$column}` = :{$column}";
+                $params[$column] = $id;
             }
         }
 
-        if (array_key_exists('rate_id', $columnFilters)) {
-            $rateIdRaw = $columnFilters['rate_id'];
-
-            if (is_scalar($rateIdRaw) && is_numeric($rateIdRaw)) {
-                $where[] = '`h`.`rate_id` = :rate_id';
-                $params['rate_id'] = (int) $rateIdRaw;
+        foreach (['base_currency_code', 'target_currency_code'] as $column) {
+            $code = $filters->text($column);
+            if ($code !== null) {
+                $where[]         = "`h`.`{$column}` = :{$column}";
+                $params[$column] = strtoupper(trim($code));
             }
         }
 
-        if (array_key_exists('provider_id', $columnFilters)) {
-            $providerIdRaw = $columnFilters['provider_id'];
-
-            if (is_scalar($providerIdRaw) && is_numeric($providerIdRaw)) {
-                $where[] = '`h`.`provider_id` = :provider_id';
-                $params['provider_id'] = (int) $providerIdRaw;
-            }
+        $from = $filters->moment('recorded_from');
+        if ($from !== null) {
+            $where[]                 = '`h`.`recorded_at` >= :recorded_from';
+            $params['recorded_from'] = $from;
         }
 
-        if (array_key_exists('base_currency_code', $columnFilters)) {
-            $baseRaw = $columnFilters['base_currency_code'];
-
-            if (is_string($baseRaw) && trim($baseRaw) !== '') {
-                $where[] = '`h`.`base_currency_code` = :base_currency_code';
-                $params['base_currency_code'] = strtoupper(trim($baseRaw));
-            }
-        }
-
-        if (array_key_exists('target_currency_code', $columnFilters)) {
-            $targetRaw = $columnFilters['target_currency_code'];
-
-            if (is_string($targetRaw) && trim($targetRaw) !== '') {
-                $where[] = '`h`.`target_currency_code` = :target_currency_code';
-                $params['target_currency_code'] = strtoupper(trim($targetRaw));
-            }
-        }
-
-        if (array_key_exists('recorded_from', $columnFilters)) {
-            $fromRaw = $columnFilters['recorded_from'];
-
-            if (is_string($fromRaw) && trim($fromRaw) !== '') {
-                $where[] = '`h`.`recorded_at` >= :recorded_from';
-                $params['recorded_from'] = trim($fromRaw);
-            }
-        }
-
-        if (array_key_exists('recorded_to', $columnFilters)) {
-            $toRaw = $columnFilters['recorded_to'];
-
-            if (is_string($toRaw) && trim($toRaw) !== '') {
-                $where[] = '`h`.`recorded_at` <= :recorded_to';
-                $params['recorded_to'] = trim($toRaw);
-            }
+        $to = $filters->moment('recorded_to');
+        if ($to !== null) {
+            $where[]               = '`h`.`recorded_at` <= :recorded_to';
+            $params['recorded_to'] = $to;
         }
 
         $whereSql = $where !== [] ? 'WHERE ' . implode(' AND ', $where) : '';

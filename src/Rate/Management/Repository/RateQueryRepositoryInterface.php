@@ -16,7 +16,7 @@ interface RateQueryRepositoryInterface
     /**
      * Paginated list with optional global search and column filters.
      *
-     * @param  array<string, string|int>  $columnFilters
+     * @param  array<string, mixed>       $columnFilters
      * @return array{data: list<\Maatify\ExchangeRates\Rate\Management\DTO\RateListItemDTO>, pagination: array{page: int, per_page: int, total: int, filtered: int}}
      */
     public function list(

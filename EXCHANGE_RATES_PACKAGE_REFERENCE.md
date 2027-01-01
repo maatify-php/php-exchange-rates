@@ -2,12 +2,11 @@
 
 **Package:** `maatify/php-exchange-rates`
 **Namespace root:** `Maatify\ExchangeRates\`
-**Implementation status:** LEGACY / AS-IS — this reference is not a compliance declaration.
+**Implementation status:** unreleased, no version is published. This reference is not a compliance declaration.
 **PHPStan:** level max, zero suppressions
 
-This reference documents the current ExchangeRates implementation. Its
-historical contracts and deviations are retained for compatibility; future
-changes follow the standards recorded in the package's
+This reference documents the current ExchangeRates implementation. Changes
+follow the standards recorded in the package's
 [Standards Manifest](docs/php-engineering-standards/STANDARDS_MANIFEST.md).
 
 ## Source topology
@@ -41,6 +40,7 @@ Each capability holds its `Management/` side. `Rate` also has a `Consumer/` side
 9. [Construction](#9-construction)
 10. [Financial Rules](#10-financial-rules)
 11. [Extension Guide](#11-extension-guide)
+12. [Consumer workflow](#12-consumer-workflow)
 
 ---
 
@@ -130,11 +130,11 @@ try {
 ## 1. Design Rules
 
 ### Independence guarantee
-This module has **zero FK dependencies on host tables**.
+The package has **zero FK dependencies on host tables**.
 
 - `base_currency_code` and `target_currency_code` are plain `CHAR(3)` ISO 4217 strings.
-- The host is responsible for validating that a code exists in its `currencies` table before passing it to this module.
-- No JOIN on host tables anywhere in the module.
+- The host is responsible for validating that a code exists in its `currencies` table before passing it to the package.
+- No JOIN on host tables anywhere in the package.
 
 ### Rate convention
 ```
@@ -215,6 +215,21 @@ Every `list…()` method answers with the same shape:
 - A page number or a page size below 1 is read as 1. A page after the last one is empty and keeps its number.
 - `RateHistoryQueryService::list()` gives at most 100 rows a page. The other lists have no upper limit, so the application sets one.
 - Rows with the same place or the same moment are ordered by `id`, so a row is never repeated on the next page while the data stays the same.
+
+### Filters and search
+
+The `list()` methods of the three query services take a search text and column filters.
+
+- A filter that is absent, `null` or a blank string is not applied. Keys that a list does not name are not read.
+- A value a filter cannot use is refused with `ExchangeRatesInvalidArgumentException`, so a list never answers a filter other than the one it was given. Each list names the values of its filters below.
+- The search finds its text, without the spaces around it, anywhere in the columns it covers. Every character stands for itself, `%` and `_` included. A blank search is not applied.
+
+| Kind of filter | Accepted |
+|---|---|
+| Id | A positive integer, or its digits without a sign or a leading zero |
+| Flag | `0`, `1`, `'0'`, `'1'`, `false` or `true` |
+| Text | A string or an integer |
+| Moment | A real date and time as `Y-m-d H:i:s` |
 
 ### Financial precision
 - All rate values are `DECIMAL(24,10)` in MySQL
@@ -323,7 +338,7 @@ Catch `ExchangeRatesExceptionInterface` instead to handle this package alone. A 
 | Class | Named constructors | When thrown |
 |---|---|---|
 | `ExchangeRatesNotFoundException` | `withId(int, ?Throwable)` `withCode(string)` `withPair(string, string)` `withRateId(int)` `providerByCode(string)` `rateOfProvider(string, string, string)` `noRate(string, string)` | The record is missing or deleted; also a rate created for a provider that does not exist, and a conversion without a rate |
-| `ExchangeRatesInvalidArgumentException` | `emptyField(string)` `invalidId(string)` `invalidText(string)` `invalidDecimal(string, string)` `invalidAmount(string)` `invalidCurrencyCode(string, string)` `sameCurrencyPair()` `rateMustBePositive(string)` `rateTooLarge(string, string)` `invalidDatetime(string, string)` `momentInTheFuture(string, string)` `fieldTooLong(string, int)` `fieldTooLarge(string, int)` `invalidScale(int, int)` `connectionNotThrowing()` `connectionNotMySql(string)` | Invalid value in any command or input, or a connection a facade cannot use |
+| `ExchangeRatesInvalidArgumentException` | `emptyField(string)` `invalidId(string)` `invalidText(string)` `invalidDecimal(string, string)` `invalidAmount(string)` `invalidCurrencyCode(string, string)` `sameCurrencyPair()` `rateMustBePositive(string)` `rateTooLarge(string, string)` `invalidDatetime(string, string)` `momentInTheFuture(string, string)` `fieldTooLong(string, int)` `fieldTooLarge(string, int)` `invalidScale(int, int)` `invalidFlag(string)` `connectionNotThrowing()` `connectionNotMySql(string)` | Invalid value in any command or input, or a connection a facade cannot use |
 | `ExchangeRatesCodeAlreadyExistsException` | `withCode(string, ?Throwable)` `withPair(string, string, int, ?Throwable)` `ofDeletedProvider(string, ?Throwable)` | Duplicate provider code or duplicate pair and provider. The `PDOException` that proves it is the previous exception |
 | `ExchangeRatesConflictException` | `providerIsDeleted(int)` `providerIsInactive(int)` `rateValueUnchanged(int)` `rateOfDeletedProvider(int, int)` `providerCodeIsDeleted(string)` `providerCodeIsDisabled(string)` `rateIsDisabled(string, string)` `rateOfCodeIsDeleted(string, string, string)` | The current state of the provider or the rate does not allow the change |
 | `ExchangeRatesStorageException` | `orderIsBusy()` | Another write kept changing the display order for more than 5 seconds. Nothing was written, and `isRetryable()` is true |
@@ -340,6 +355,7 @@ Catch `ExchangeRatesExceptionInterface` instead to handle this package alone. A 
 | Rate | Digits with up to 10 decimal places, above zero and below 100000000000000 |
 | Amount in `convert()` | Digits, with decimal places if needed |
 | Scale in `convert()` | 0 to `ConsumerRateQueryService::MAX_SCALE`, which is 1000 |
+| Column filters of a `list()` | See [Filters and search](#filters-and-search) |
 | `recordedAt`, `atDatetime` | A real date and time as `Y-m-d H:i:s`, from year 1 to 9999. No time zone takes part, so an hour that a zone skips once a year is accepted. A `recordedAt` after the time of the clock is refused by `RateCommandService` |
 
 ---
@@ -471,10 +487,12 @@ public function __construct(
 
 | Key | Type | Behaviour |
 |---|---|---|
-| `is_active` | `int` (0 or 1) | Filter by status |
-| `deleted` | `int` (0 or 1) | `1` = show only deleted; `0` = exclude deleted (default) |
+| `name` | Text | The whole name |
+| `code` | Text | The whole code; trimmed and made uppercase |
+| `is_active` | Flag | Filter by status |
+| `deleted` | Flag | `1` = show only deleted; `0` = exclude deleted (default) |
 
-Global search: matches `name` and `code` via separate named placeholders (`:global_name`, `:global_code`).
+The search covers `name` and `code`. See [Filters and search](#filters-and-search).
 
 ---
 
@@ -539,12 +557,12 @@ new UpdateRateCommand(
 
 | Key | Type | Behaviour |
 |---|---|---|
-| `provider_id` | `int` | Filter by provider |
-| `is_active` | `int` (0 or 1) | Filter by status |
-| `base_currency_code` | `string` | Exact match (uppercased) |
-| `deleted` | `int` (0 or 1) | Soft-delete filter (default: exclude deleted) |
+| `provider_id` | Id | Filter by provider |
+| `is_active` | Flag | Filter by status |
+| `base_currency_code` | Text | The whole code; trimmed and made uppercase |
+| `deleted` | Flag | Soft-delete filter (default: exclude deleted) |
 
-Global search: matches `base_currency_code` and `target_currency_code` via `:global_base`, `:global_target`.
+The search covers `base_currency_code` and `target_currency_code`. See [Filters and search](#filters-and-search).
 
 ---
 
@@ -560,6 +578,18 @@ Read-only. Written automatically by `PdoRateCommandRepository`.
 | `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters): array` | — | The whole history, at most 100 rows a page. Same order |
 | `listByPair(string, string, int, int, ?int): array` | — | All providers unless scoped. Same order |
 | `findRateAt(string, string, string, ?int): ?string` | `ExchangeRatesInvalidArgumentException` | Validates the moment; see [Accepted input](#accepted-input). Of two values of one second, the one written last |
+
+### Column filters for `list()`
+
+| Key | Type | Behaviour |
+|---|---|---|
+| `id` | Id | One history row |
+| `rate_id` | Id | The history of one rate |
+| `provider_id` | Id | The history of one provider |
+| `base_currency_code`, `target_currency_code` | Text | The whole code; trimmed and made uppercase |
+| `recorded_from`, `recorded_to` | Moment | `recorded_at` from, and up to, this moment; both included |
+
+The search covers `base_currency_code` and `target_currency_code`. See [Filters and search](#filters-and-search).
 
 ### `RateHistoryWriter`
 `Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\RateHistoryWriter`
@@ -766,6 +796,21 @@ $consumerRateQueryService = new ConsumerRateQueryService(new MyCachedRateReposit
 ```
 
 `findCurrentRate()` must return the rate as a numeric string, such as `'48.7500000000'`, or `null` when there is none. A value read back from a cache is only a `string` until it is checked.
+
+---
+
+## 12. Consumer workflow
+
+```text
+Host input → facade or service → transaction and locks of a write → tables of the package → result
+```
+
+1. **Input.** The application gives a provider code, two currency codes, a rate as a string and, for a value from a feed, the moment the provider published it. It checks its own permissions first, and that the currency codes are its own.
+2. **Write.** `ExchangeRatesManager::setRate()`, or a command service, validates the input, then runs one transaction: it locks the provider, decides from the stored rows, and writes the rate and its history.
+3. **Result.** `setRate()` returns whether it created the rate. `updateRate()` returns a `RateUpdateResultEnum`. A refused write throws; [Exceptions](#3-exceptions) lists what and when.
+4. **Read.** `ExchangeRates` reads and converts with the enabled rates. The `Management/` query services list, filter and count for the application's own screens.
+
+Runnable versions are in [`examples/`](examples/), and the [Usage Guide](docs/guides/USAGE_GUIDE.md) walks through them.
 
 ---
 

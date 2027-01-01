@@ -9,6 +9,7 @@ use Maatify\ExchangeRates\Rate\Management\Command\UpdateRateCommand;
 use Maatify\ExchangeRates\Rate\Management\DTO\RateListItemDTO;
 use Maatify\ExchangeRates\Exception\ExchangeRatesCodeAlreadyExistsException;
 use Maatify\ExchangeRates\Exception\ExchangeRatesConflictException;
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 use Maatify\ExchangeRates\Exception\ExchangeRatesNotFoundException;
 use Maatify\ExchangeRates\Tests\Integration\Support\MariaDbTestCase;
 use PDOException;
@@ -295,7 +296,7 @@ final class RateManagementTest extends MariaDbTestCase
         $this->rateRepository()->updateRate(new UpdateRateCommand(1000, '50'));
     }
 
-    /** @return array<string, array{?string, array<string, string|int>, list<string>}> */
+    /** @return array<string, array{?string, array<string, string|int|bool>, list<string>}> */
     public static function lists(): array
     {
         return [
@@ -311,14 +312,41 @@ final class RateManagementTest extends MariaDbTestCase
             'search with a filter'        => ['egp', ['is_active' => 1], ['USD/EGP']],
             'blank search'                => [' ', [], ['USD/SAR', 'USD/EGP', 'EUR/EGP']],
             'nothing matches'             => ['zzz', [], []],
+            'a percent sign is text'      => ['%', [], []],
+            'an underscore is text'       => ['u_d', [], []],
+            'blank filters are ignored'   => [null, ['provider_id' => '', 'is_active' => '', 'base_currency_code' => ' ', 'deleted' => ' '], ['USD/SAR', 'USD/EGP', 'EUR/EGP']],
+            'a flag as a boolean'         => [null, ['is_active' => false], ['EUR/EGP']],
+            'a currency as typed'         => [null, ['base_currency_code' => ' usd '], ['USD/SAR', 'USD/EGP']],
         ];
+    }
+
+    /** @return array<string, array{string, mixed}> */
+    public static function unusableFilters(): array
+    {
+        return [
+            'a provider in words'          => ['provider_id', 'ECB'],
+            'an id with a decimal part'    => ['provider_id', '1.9'],
+            'an id of zero'                => ['provider_id', 0],
+            'a flag in words'              => ['is_active', 'true'],
+            'a deletion in words'          => ['deleted', 'yes'],
+            'several currencies'           => ['base_currency_code', ['USD']],
+        ];
+    }
+
+    #[DataProvider('unusableFilters')]
+    public function testTheListRefusesAFilterItCannotUse(string $filter, mixed $value): void
+    {
+        $this->expectException(ExchangeRatesInvalidArgumentException::class);
+        $this->expectExceptionMessage("[{$filter}]");
+
+        $this->rateQueries()->list(1, 10, null, [$filter => $value]);
     }
 
     /**
      * Rates of different providers can share a position; the newest one is listed first.
      *
-     * @param array<string, string|int> $filters
-     * @param list<string>              $expected
+     * @param array<string, string|int|bool> $filters
+     * @param list<string>                   $expected
      */
     #[DataProvider('lists')]
     public function testListFiltersAndCounts(?string $search, array $filters, array $expected): void

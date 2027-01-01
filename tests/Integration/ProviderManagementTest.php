@@ -8,6 +8,7 @@ use Maatify\ExchangeRates\Provider\Management\Command\CreateProviderCommand;
 use Maatify\ExchangeRates\Provider\Management\Command\UpdateProviderCommand;
 use Maatify\ExchangeRates\Provider\Management\DTO\ProviderListItemDTO;
 use Maatify\ExchangeRates\Exception\ExchangeRatesCodeAlreadyExistsException;
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 use Maatify\ExchangeRates\Exception\ExchangeRatesNotFoundException;
 use Maatify\ExchangeRates\Tests\Integration\Support\MariaDbTestCase;
 use PDOException;
@@ -136,7 +137,7 @@ final class ProviderManagementTest extends MariaDbTestCase
         $this->providerQueries()->getById(1000);
     }
 
-    /** @return array<string, array{?string, array<string, string|int>, list<string>}> */
+    /** @return array<string, array{?string, array<string, string|int|bool>, list<string>}> */
     public static function lists(): array
     {
         return [
@@ -154,12 +155,64 @@ final class ProviderManagementTest extends MariaDbTestCase
             'blank search'                => ['  ', [], ['ECB', 'CBE', 'FIXER']],
             'search in the deleted'       => ['old', ['deleted' => 1], ['OLD']],
             'nothing matches'             => ['zzz', [], []],
+            'blank filters are ignored'   => [null, ['is_active' => '', 'deleted' => ' ', 'name' => '', 'code' => ' '], ['ECB', 'CBE', 'FIXER']],
+            'a flag as a boolean'         => [null, ['is_active' => false], ['CBE']],
+            'a code as typed'             => [null, ['code' => ' ecb '], ['ECB']],
         ];
     }
 
+    /** @return array<string, array{string, list<string>}> */
+    public static function literalSearches(): array
+    {
+        return [
+            'an underscore'           => ['_', ['MY_FEED']],
+            'an underscore in a word' => ['y_f', ['MY_FEED']],
+            'a percent sign'          => ['%', ['PERCENT']],
+            'a number and a percent'  => ['100%', ['PERCENT']],
+            'an exclamation mark'     => ['!', ['BANG']],
+            'two exclamation marks'   => ['!!', []],
+            'a backslash'             => ['\\', ['SLASH']],
+        ];
+    }
+
+    /** @param list<string> $expected */
+    #[DataProvider('literalSearches')]
+    public function testTheSearchTakesEveryCharacterAsText(string $search, array $expected): void
+    {
+        $this->provider('MY_FEED', 'First');
+        $this->provider('MYXFEED', 'Second');
+        $this->provider('PERCENT', '100% feed');
+        $this->provider('PLAIN', '100 feed');
+        $this->provider('BANG', 'Yes! feed');
+        $this->provider('SLASH', 'Back\\slash');
+
+        self::assertSame($expected, self::codes($this->providerQueries()->list(1, 10, $search)['data']));
+    }
+
+    /** @return array<string, array{string, mixed}> */
+    public static function unusableFilters(): array
+    {
+        return [
+            'a flag in words'     => ['is_active', 'true'],
+            'a flag out of range' => ['is_active', 2],
+            'a deletion in words' => ['deleted', 'yes'],
+            'several names'       => ['name', ['Egypt bank']],
+            'a code that is float' => ['code', 1.5],
+        ];
+    }
+
+    #[DataProvider('unusableFilters')]
+    public function testTheListRefusesAFilterItCannotUse(string $filter, mixed $value): void
+    {
+        $this->expectException(ExchangeRatesInvalidArgumentException::class);
+        $this->expectExceptionMessage("[{$filter}]");
+
+        $this->providerQueries()->list(1, 10, null, [$filter => $value]);
+    }
+
     /**
-     * @param array<string, string|int> $filters
-     * @param list<string>              $expected
+     * @param array<string, string|int|bool> $filters
+     * @param list<string>                   $expected
      */
     #[DataProvider('lists')]
     public function testListFiltersAndCounts(?string $search, array $filters, array $expected): void

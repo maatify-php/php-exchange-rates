@@ -98,9 +98,10 @@ final class RateHistoryTest extends MariaDbTestCase
             'search in the base'                  => ['eu', [], ['52']],
             'search in the target'                => [' gp ', [], ['50', '47', '49', '52', '48']],
             'search with a filter'                => ['usd', ['recorded_to' => '2026-01-01 00:00:00'], ['48']],
+            'a percent sign is searched as text'  => ['%', [], []],
+            'an underscore is searched as text'   => ['u_d', [], []],
             'blank filters are ignored'           => [' ', ['id' => '', 'rate_id' => '', 'provider_id' => '', 'base_currency_code' => ' ', 'target_currency_code' => ' ', 'recorded_from' => ' ', 'recorded_to' => ' '], ['50', '47', '49', '52', '48']],
-            'unusable filters are ignored'        => [null, ['id' => 'x', 'rate_id' => 'x', 'provider_id' => 'x', 'base_currency_code' => 5, 'target_currency_code' => 5, 'recorded_from' => 5, 'recorded_to' => 5], ['50', '47', '49', '52', '48']],
-            'missing values are ignored'          => [null, ['id' => null, 'rate_id' => [], 'provider_id' => null, 'base_currency_code' => null, 'target_currency_code' => [], 'recorded_from' => null, 'recorded_to' => null], ['50', '47', '49', '52', '48']],
+            'null filters are ignored'            => [null, ['id' => null, 'rate_id' => null, 'provider_id' => null, 'base_currency_code' => null, 'target_currency_code' => null, 'recorded_from' => null, 'recorded_to' => null], ['50', '47', '49', '52', '48']],
         ];
     }
 
@@ -118,6 +119,38 @@ final class RateHistoryTest extends MariaDbTestCase
             ['page' => 1, 'per_page' => 10, 'total' => 5, 'filtered' => count($expected)],
             $page['pagination'],
         );
+    }
+
+    /** @return array<string, array{string, mixed}> */
+    public static function unusableFilters(): array
+    {
+        return [
+            'a moment in words'           => ['recorded_from', 'yesterday'],
+            'a moment that is not a time' => ['recorded_to', 'abc'],
+            'a day that does not exist'   => ['recorded_to', '2026-02-30 00:00:00'],
+            'a day without a time'        => ['recorded_from', '2026-01-02'],
+            'a moment that is a number'   => ['recorded_to', 5],
+            'an id in words'              => ['id', 'x'],
+            'an id with a decimal part'   => ['id', '1.9'],
+            'an id in another notation'   => ['rate_id', '1e0'],
+            'an id with a leading zero'   => ['rate_id', '01'],
+            'an id of zero'               => ['provider_id', 0],
+            'a negative id'               => ['provider_id', '-1'],
+            'an id that does not fit'     => ['provider_id', '99999999999999999999'],
+            'an id that is a boolean'     => ['id', true],
+            'several ids'                 => ['rate_id', [1]],
+            'several currencies'          => ['target_currency_code', ['EGP']],
+            'a currency that is a number' => ['base_currency_code', 1.5],
+        ];
+    }
+
+    #[DataProvider('unusableFilters')]
+    public function testTheFullListRefusesAFilterItCannotUse(string $filter, mixed $value): void
+    {
+        $this->expectException(ExchangeRatesInvalidArgumentException::class);
+        $this->expectExceptionMessage("[{$filter}]");
+
+        $this->history()->list(1, 10, null, [$filter => $value]);
     }
 
     public function testTheFullListFiltersByIds(): void
