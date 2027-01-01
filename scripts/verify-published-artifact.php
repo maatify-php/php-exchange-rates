@@ -30,11 +30,13 @@ try {
     if ($plain !== [] || ! isset($options['evidence'], $options['output'])) {
         throw new VerificationRefused('usage: verify-published-artifact.php --evidence=<file> --evidence-sha256=<sha256> --acceptance=<reference> --output=<directory>');
     }
+    // A local clone is a path like the others. An address stays as it is written.
+    $source   = $options['source'] ?? null;
     $verifier = new PublishedArtifactVerifier(
         Options::path($options['output']),
         Shell::composer(isset($options['composer']) ? Options::path($options['composer']) : null),
         $options['channel'] ?? null,
-        $options['source'] ?? null,
+        $source !== null && is_dir($source) ? Options::path($source) : $source,
         $options['distribution'] ?? 'git-archive',
     );
     $result = $verifier->verify(

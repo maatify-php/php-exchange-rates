@@ -178,6 +178,16 @@ final class PublishedArtifactVerificationTest extends TestCase
         self::assertSame('evidence', $tag['from']);
     }
 
+    /** The command runs Git in the output directory, and the path is one of the directory it was called in. */
+    public function testALocalCloneNamedByARelativePathIsReadFromTheDirectoryOfTheCall(): void
+    {
+        $this->publish();
+
+        [$exit, $output] = $this->verify(['source' => '.'] + $this->options());
+
+        self::assertSame(0, $exit, $output);
+    }
+
     /** CI Workflow Standard §2.6: without a reference, the installed content is what ties it to the commit. */
     public function testAChannelThatExposesNoReferencePassesOnTheContent(): void
     {
