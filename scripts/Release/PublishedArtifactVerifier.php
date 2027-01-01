@@ -141,6 +141,8 @@ final class PublishedArtifactVerifier
      *
      * @return array{string, string, string, array<string, string>}|null the target, the commit, the source
      *                                                                   repository and the expected files
+     *
+     * @phpstan-impure it records why the evidence cannot be used
      */
     private function readEvidence(string $file, ?string $sha256, ?string $acceptance): ?array
     {
@@ -188,7 +190,11 @@ final class PublishedArtifactVerifier
         return [$target, $sha, $source, $expected];
     }
 
-    /** @return string|null the commit the tag of the target points to, or null when it could not be read */
+    /**
+     * @return string|null the commit the tag of the target points to, or null when it could not be read
+     *
+     * @phpstan-impure it records what is wrong with the tag
+     */
     private function tag(string $source, string $target, string $sha): ?string
     {
         $tag               = 'refs/tags/v' . $target;
@@ -221,6 +227,8 @@ final class PublishedArtifactVerifier
      * @param array<string, string> $expected the files of the qualified archive and their SHA-256
      *
      * @return bool whether Composer installed the package
+     *
+     * @phpstan-impure it records what is wrong with the installation
      */
     private function install(string $target, string $sha, string $source, array $expected): bool
     {
