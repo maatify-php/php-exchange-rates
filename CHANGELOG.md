@@ -74,4 +74,5 @@ All notable changes to this package will be documented here.
 - A list filter such as the id `1.9` or the flag `'true'` no longer turns into another id or the opposite flag.
 - The search of the lists takes `%` and `_` as text. It matched them as wildcards.
 - A connection with `PDO::CASE_UPPER` or table names in its column names wrote history rows with empty currency codes and passed over deleted rows, and with `PDO::NULL_TO_STRING` every row read as deleted. Each PDO repository now refuses such a connection (`ExchangeRatesInvalidArgumentException::connectionRewritesRows()`).
+- A write through a command repository built on a connection that does not throw could save a rate without its history row. Each PDO repository now refuses that connection, as the facades did.
 - A consumer read, `listByPair()` or `findRateAt()` for a text such as `ÚSD` no longer answers with the rate of `USD`, and one for a code with a space before it finds its rate.

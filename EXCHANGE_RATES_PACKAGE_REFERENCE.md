@@ -755,7 +755,7 @@ The package ships no container configuration. Use a [facade](#facades), build th
 
 The connection must use `PDO::ERRMODE_EXCEPTION`, the default of PHP. In another mode a write would not notice a silent failure. Autocommit stays on, the default of MySQL and MariaDB: with it off, a read opens a transaction by itself, and the next write is refused.
 
-The repositories read their rows by column name and take a `NULL` for "not deleted", so `PDO::ATTR_CASE`, `PDO::ATTR_ORACLE_NULLS` and `PDO::ATTR_FETCH_TABLE_NAMES` stay at their defaults. Every PDO repository, and so every facade, refuses a connection with `CASE_UPPER`, `NULL_TO_STRING` or table names when it is built.
+The repositories read their rows by column name and take a `NULL` for "not deleted", so `PDO::ATTR_CASE`, `PDO::ATTR_ORACLE_NULLS` and `PDO::ATTR_FETCH_TABLE_NAMES` stay at their defaults. Every PDO repository, and so every facade, refuses a connection that keeps errors silent or only warns of them, or has `CASE_UPPER`, `NULL_TO_STRING` or table names, when it is built.
 
 ```php
 use Maatify\ExchangeRates\Provider\Management\Repository\Pdo\{PdoProviderCommandRepository, PdoProviderQueryRepository};
