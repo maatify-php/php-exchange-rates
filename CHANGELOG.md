@@ -21,8 +21,8 @@ All notable changes to this package will be documented here.
 - The package's own CI workflow, code style, and checks at the latest and lowest supported dependencies
 - `restore()` for providers and rates: a soft-deleted row comes back inactive and last, with its value and history
 - `RateUpdateResultEnum`: what `updateRate()` did with the value
-- Three facades ([ER-DEC-007](docs/decisions/ER-DEC-007-public-facades.md)): `ExchangeRates` reads and converts, `ExchangeRatesManager` writes by codes and pairs, `ExchangeRatesInTransaction` writes inside a transaction of the caller
-- `ExchangeRates::convert()` rounds its result ([ER-DEC-008](docs/decisions/ER-DEC-008-rounding.md)); `ConsumerRateQueryService::convert()` keeps cutting
+- Three facades ([ER-DEC-007](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-007-public-facades.md)): `ExchangeRates` reads and converts, `ExchangeRatesManager` writes by codes and pairs, `ExchangeRatesInTransaction` writes inside a transaction of the caller
+- `ExchangeRates::convert()` rounds its result ([ER-DEC-008](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-008-rounding.md)); `ConsumerRateQueryService::convert()` keeps cutting
 - `UpdateRateCommand` takes `confirmsUnchanged`, `PdoConsumerRateQueryRepository` has `findRateAt()` and `findPairRate()`, and `ExchangeRatesNoTransactionException` with the code `EXCHANGE_RATES_TRANSACTION_NOT_OPEN`. The two PDO command repositories take an optional last argument of an internal type
 - A Usage Guide, runnable examples, `llms.txt` and the Consumer Verification Harness
 

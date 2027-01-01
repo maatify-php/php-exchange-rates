@@ -11,7 +11,7 @@ use PDO;
  * Writes a snapshot to maa_er_rate_history.
  *
  * Called by PdoRateCommandRepository for the first value of a rate and for every later value it records.
- * This is a module-local SQL support builder — not a public service.
+ * This is a package-local SQL support builder — not a public service.
  *
  * Rules:
  *   - Rows are append-only: never updated, never deleted

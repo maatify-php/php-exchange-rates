@@ -1,5 +1,5 @@
 -- ============================================================
---  Maatify ExchangeRates Module — Rate History
+--  maatify/php-exchange-rates — Rate History
 --  Table  : maa_er_rate_history
 --  Engine : InnoDB | Charset : utf8mb4_unicode_ci
 -- ============================================================

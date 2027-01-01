@@ -7,7 +7,7 @@
 
 This reference documents the current ExchangeRates implementation. Changes
 follow the standards recorded in the package's
-[Standards Manifest](docs/php-engineering-standards/STANDARDS_MANIFEST.md).
+[Standards Manifest](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/php-engineering-standards/STANDARDS_MANIFEST.md).
 
 ## Source topology
 
@@ -46,7 +46,7 @@ Each capability holds its `Management/` side. `Rate` also has a `Consumer/` side
 
 ## Facades
 
-The way in for an application that wants rates and nothing more ([ER-DEC-007](docs/decisions/ER-DEC-007-public-facades.md)). They name a provider by its code and a rate by its currencies, so no id is needed. Each is built from a connection:
+The way in for an application that wants rates and nothing more ([ER-DEC-007](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-007-public-facades.md)). They name a provider by its code and a rate by its currencies, so no id is needed. Each is built from a connection:
 
 ```php
 use Maatify\ExchangeRates\Facade\{ExchangeRates, ExchangeRatesInTransaction, ExchangeRatesManager};
@@ -70,7 +70,7 @@ Reads only a rate that is enabled and not deleted, of a provider that is enabled
 | `rateAt(string $from, string $to, DateTimeImmutable $at, ?string $provider = null)` | The latest value at or before `$at`, of the first such provider that had one, or `null`. It reads the history, by the rows that answer current reads now |
 | `convert(string $amount, string $from, string $to, ?string $provider = null, int $scale = 2, RoundingMode $rounding = RoundingMode::HalfAwayFromZero)` | A decimal string with `$scale` places |
 
-- `convert()` computes the exact product and then rounds it ([ER-DEC-008](docs/decisions/ER-DEC-008-rounding.md)). `ConsumerRateQueryService::convert()` cuts instead, and stays as it is.
+- `convert()` computes the exact product and then rounds it ([ER-DEC-008](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-008-rounding.md)). `ConsumerRateQueryService::convert()` cuts instead, and stays as it is.
 - A currency into itself is the amount rounded. No rate and no provider is looked up.
 - The opposite pair is never computed.
 - With no rate, `convert()` throws `ExchangeRatesNotFoundException`. When a rate exists but it or its provider is disabled, it throws `ExchangeRatesConflictException` instead, which says so.
@@ -177,7 +177,7 @@ A soft-deleted `(base, target, provider_id)` triple **cannot be recreated** — 
 
 ### The current rate and its history
 
-The history of a rate is ordered by `recorded_at`, and of two values of one second the one written last comes after. The current rate, `maa_er_rates.rate`, is the value of the latest moment ([ER-DEC-005](docs/decisions/ER-DEC-005-which-rate-is-the-current-one.md)). So `updateRate()` answers with a `RateUpdateResultEnum`:
+The history of a rate is ordered by `recorded_at`, and of two values of one second the one written last comes after. The current rate, `maa_er_rates.rate`, is the value of the latest moment ([ER-DEC-005](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-005-which-rate-is-the-current-one.md)). So `updateRate()` answers with a `RateUpdateResultEnum`:
 
 | The value sent | What is saved | Result |
 |---|---|---|
@@ -194,7 +194,7 @@ The history of a rate is ordered by `recorded_at`, and of two values of one seco
 
 ### Restore
 
-`restore()` of a provider or a rate undoes a soft delete ([ER-DEC-006](docs/decisions/ER-DEC-006-restore.md)):
+`restore()` of a provider or a rate undoes a soft delete ([ER-DEC-006](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-006-restore.md)):
 
 - The row comes back **inactive**, in the place after the last one, with its value and its history. Enable it with `updateStatus()` when its value may be used again.
 - A rate of a deleted provider is refused with `ExchangeRatesConflictException`, also when the rate itself is not deleted. Restore the provider first: that restores none of its rates and deletes none.
@@ -300,7 +300,7 @@ The index `(rate_id, recorded_at)` serves every new value, which reads the lates
 
 ## 3. Exceptions
 
-Three kinds of exception leave the package ([ER-DEC-003](docs/decisions/ER-DEC-003-exceptions-that-leave-the-package.md)):
+Three kinds of exception leave the package ([ER-DEC-003](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-003-exceptions-that-leave-the-package.md)):
 
 - **Its own**, for every condition it knows. They implement `ExchangeRatesExceptionInterface` and are built on `maatify/exceptions`, so they are also `MaatifyException`.
 - **Those of `maatify/php-persistence`**, unchanged, from the transactions, the ordering and the pages it runs. They implement `PhpPersistenceExceptionInterface` and are `MaatifyException` too. They mean that the database or the connection did not do what the package asked, for example `PaginationExecutionException` when a count cannot be read, so they are not answers to a wrong input.
@@ -364,7 +364,7 @@ Catch `ExchangeRatesExceptionInterface` instead to handle this package alone. A 
 
 ### Who owns the transaction
 
-The package does ([ER-DEC-004](docs/decisions/ER-DEC-004-the-package-owns-its-transactions.md)). Every method of `ProviderCommandService`, `RateCommandService` and `ExchangeRatesManager` is one complete write: it begins a transaction, commits it, and rolls it back when anything fails. The caller begins and commits nothing. A caller who owns the transaction uses [`ExchangeRatesInTransaction`](#exchangeratesintransaction).
+The package does ([ER-DEC-004](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-004-the-package-owns-its-transactions.md)). Every method of `ProviderCommandService`, `RateCommandService` and `ExchangeRatesManager` is one complete write: it begins a transaction, commits it, and rolls it back when anything fails. The caller begins and commits nothing. A caller who owns the transaction uses [`ExchangeRatesInTransaction`](#exchangeratesintransaction).
 
 A write called while a transaction is open on the same connection throws `ExchangeRatesTransactionException` before it reads or writes. Joining that transaction would report a change as saved while its owner can still roll it back. The queries have no such rule and run anywhere.
 
