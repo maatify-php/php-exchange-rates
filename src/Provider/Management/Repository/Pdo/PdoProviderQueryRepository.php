@@ -14,6 +14,7 @@ use Maatify\PhpPersistence\Pagination\Config\PaginationConfig;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 use Maatify\PhpPersistence\Pagination\Enum\SortDirectionEnum;
 use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
+use Maatify\ExchangeRates\Repository\Pdo\RowShape;
 use PDO;
 
 final class PdoProviderQueryRepository implements ProviderQueryRepositoryInterface
@@ -22,6 +23,7 @@ final class PdoProviderQueryRepository implements ProviderQueryRepositoryInterfa
 
     public function __construct(private readonly PDO $pdo)
     {
+        RowShape::assertKept($pdo);
         $this->pages = new PageReader($pdo, new PaginationConfig(
             new SortWhitelist(['place' => 'p.display_order', 'id' => 'p.id']),
             'place',

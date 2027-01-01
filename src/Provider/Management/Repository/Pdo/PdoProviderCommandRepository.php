@@ -14,6 +14,7 @@ use Maatify\ExchangeRates\Repository\Pdo\WriteTransactionInterface;
 use Maatify\PhpPersistence\Ordering\Config\ScopedOrderingConfig;
 use Maatify\PhpPersistence\Ordering\Repository\ScopedOrderingManager;
 use Maatify\SharedCommon\Contracts\ClockInterface;
+use Maatify\ExchangeRates\Repository\Pdo\RowShape;
 use PDO;
 
 /**
@@ -35,6 +36,7 @@ final readonly class PdoProviderCommandRepository implements ProviderCommandRepo
         private ClockInterface $clock,
         ?WriteTransactionInterface      $transaction = null,
     ) {
+        RowShape::assertKept($pdo);
         $this->transaction = $transaction ?? new OwnTransaction($pdo);
         $this->ordering    = new ScopedOrderingManager();
         $this->order       = new ScopedOrderingConfig('maa_er_providers');

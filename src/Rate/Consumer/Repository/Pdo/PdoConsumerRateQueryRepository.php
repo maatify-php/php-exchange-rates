@@ -8,6 +8,7 @@ use Maatify\ExchangeRates\Common\InputRules;
 use Maatify\ExchangeRates\Rate\Consumer\Repository\ConsumerRateQueryRepositoryInterface;
 use Maatify\ExchangeRates\Rate\Consumer\DTO\ConsumerRateCollectionDTO;
 use Maatify\ExchangeRates\Rate\Consumer\DTO\ConsumerRateDTO;
+use Maatify\ExchangeRates\Repository\Pdo\RowShape;
 use PDO;
 use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 
@@ -29,7 +30,10 @@ use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
  */
 final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositoryInterface
 {
-    public function __construct(private readonly PDO $pdo) {}
+    public function __construct(private readonly PDO $pdo)
+    {
+        RowShape::assertKept($pdo);
+    }
 
     public function findCurrentRate(
         string $baseCurrencyCode,
