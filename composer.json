@@ -33,6 +33,7 @@
   },
   "autoload-dev": {
     "psr-4": {
+      "Maatify\\ExchangeRates\\Scripts\\": "scripts/",
       "Maatify\\ExchangeRates\\Tests\\": "tests/"
     }
   },
@@ -88,8 +89,19 @@
       "Composer\\Config::disableProcessTimeout",
       "scripts/with-integration-db.sh scripts/integration-suite.sh"
     ],
-    "test:unit": "phpunit --testsuite Unit",
-    "verify:php-constraint": "@php scripts/verify-php-constraint.php"
+    "test:unit": [
+      "Composer\\Config::disableProcessTimeout",
+      "phpunit --testsuite Unit"
+    ],
+    "verify:php-constraint": "@php scripts/verify-php-constraint.php",
+    "verify:published-artifact": [
+      "Composer\\Config::disableProcessTimeout",
+      "@php scripts/verify-published-artifact.php"
+    ],
+    "verify:release-artifact": [
+      "Composer\\Config::disableProcessTimeout",
+      "@php scripts/verify-release-artifact.php"
+    ]
   },
   "config": {
     "allow-plugins": false,

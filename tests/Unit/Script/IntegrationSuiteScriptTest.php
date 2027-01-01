@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 final class IntegrationSuiteScriptTest extends TestCase
 {
     private const LEFTOVER = 'exchange_rates_it_left';
-    /** For one case. All cases together have to stay below the 300 seconds Composer gives a command. */
+    /** For one case, so that a script that hangs is reported and does not hang the suite. */
     private const SECONDS = 30.0;
     /** The most a script may write to one file. */
     private const KILOBYTES = 64;

@@ -25,6 +25,7 @@ All notable changes to this package will be documented here.
 - `ExchangeRates::convert()` rounds its result ([ER-DEC-008](https://github.com/maatify-php/php-exchange-rates/blob/main/docs/decisions/ER-DEC-008-rounding.md)); `ConsumerRateQueryService::convert()` keeps cutting
 - `UpdateRateCommand` takes `confirmsUnchanged`, `PdoConsumerRateQueryRepository` has `findRateAt()` and `findPairRate()`, and `ExchangeRatesNoTransactionException` with the code `EXCHANGE_RATES_TRANSACTION_NOT_OPEN`. The two PDO command repositories take an optional last argument of an internal type
 - A Usage Guide, runnable examples, `llms.txt` and the Consumer Verification Harness
+- The release verification commands `composer verify:release-artifact` and `composer verify:published-artifact`, and a workflow that runs the first on a commit of `main`
 
 ### Changed
 - **The current rate is the value of the latest `recorded_at`.** A value with an older moment is added to the history and no longer replaces the current rate. A value without a moment becomes current, recorded no earlier than the latest one.
