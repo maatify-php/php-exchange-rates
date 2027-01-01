@@ -7,6 +7,8 @@ namespace Maatify\ExchangeRates\Tests\Integration;
 use Maatify\ExchangeRates\Rate\Management\Command\UpdateRateCommand;
 use Maatify\ExchangeRates\RateHistory\Management\DTO\RateHistoryListItemDTO;
 use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
+use Maatify\ExchangeRates\Rate\Consumer\Repository\Pdo\PdoConsumerRateQueryRepository;
+use Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\PdoRateHistoryQueryRepository;
 use Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\RateHistoryWriter;
 use Maatify\ExchangeRates\Tests\Integration\Support\MariaDbTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -151,6 +153,26 @@ final class RateHistoryTest extends MariaDbTestCase
         $this->expectExceptionMessage("[{$filter}]");
 
         $this->history()->list(1, 10, null, [$filter => $value]);
+    }
+
+    /** A repository is reachable without its service, so it keeps the rule of the column itself. */
+    public function testTheRepositoriesRefuseAMomentThatIsNotOne(): void
+    {
+        $reads = [
+            'the history'      => fn(): ?string => (new PdoRateHistoryQueryRepository($this->pdo))->findRateAt('USD', 'EGP', 'yesterday', null),
+            'the usable rates' => fn(): ?string => (new PdoConsumerRateQueryRepository($this->pdo))->findRateAt('USD', 'EGP', 'yesterday', null),
+        ];
+
+        $refused = [];
+        foreach ($reads as $name => $read) {
+            try {
+                $read();
+            } catch (ExchangeRatesInvalidArgumentException) {
+                $refused[] = $name;
+            }
+        }
+
+        self::assertSame(array_keys($reads), $refused);
     }
 
     public function testTheFullListFiltersByIds(): void

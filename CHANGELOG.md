@@ -69,6 +69,6 @@ All notable changes to this package will be documented here.
 - A value that arrives late no longer replaces a newer current rate.
 - A soft-deleted rate or provider can be brought back. Its pair or code stayed taken with no way to use it again.
 - `findRateAt()` answers the last written of two values of one second.
-- `recorded_from` and `recorded_to` of the history list are checked. An invalid date gave wrong rows on MariaDB and a `PDOException` on MySQL.
+- `recorded_from` and `recorded_to` of the history list are checked, and so is the moment `findRateAt()` of both repositories takes. An invalid date gave wrong rows on MariaDB and a `PDOException` on MySQL.
 - A list filter such as the id `1.9` or the flag `'true'` no longer turns into another id or the opposite flag.
 - The search of the lists takes `%` and `_` as text. It matched them as wildcards.

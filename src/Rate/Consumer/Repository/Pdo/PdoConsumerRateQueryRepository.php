@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Rate\Consumer\Repository\Pdo;
 
+use Maatify\ExchangeRates\Common\InputRules;
 use Maatify\ExchangeRates\Rate\Consumer\Repository\ConsumerRateQueryRepositoryInterface;
 use Maatify\ExchangeRates\Rate\Consumer\DTO\ConsumerRateCollectionDTO;
 use Maatify\ExchangeRates\Rate\Consumer\DTO\ConsumerRateDTO;
@@ -89,6 +90,8 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
      */
     public function findRateAt(string $baseCurrencyCode, string $targetCurrencyCode, string $moment, ?int $providerId): ?string
     {
+        InputRules::moment('moment', $moment);
+
         $params = ['base_code' => strtoupper($baseCurrencyCode), 'target_code' => strtoupper($targetCurrencyCode)];
 
         $providerFilter = '';

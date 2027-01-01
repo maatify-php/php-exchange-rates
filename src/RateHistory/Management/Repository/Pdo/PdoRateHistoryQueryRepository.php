@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo;
 
 use Maatify\ExchangeRates\Common\ColumnFilters;
+use Maatify\ExchangeRates\Common\InputRules;
 use Maatify\ExchangeRates\RateHistory\Management\Repository\RateHistoryQueryRepositoryInterface;
 use Maatify\ExchangeRates\RateHistory\Management\DTO\RateHistoryListItemDTO;
 use Maatify\ExchangeRates\Repository\Pdo\LikePattern;
@@ -151,6 +152,8 @@ final class PdoRateHistoryQueryRepository implements RateHistoryQueryRepositoryI
         string  $atDatetime,
         ?int    $providerId,
     ): ?string {
+        InputRules::moment('at_datetime', $atDatetime);
+
         $base   = strtoupper($baseCurrencyCode);
         $target = strtoupper($targetCurrencyCode);
 
