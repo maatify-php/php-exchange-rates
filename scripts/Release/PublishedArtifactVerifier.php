@@ -317,7 +317,12 @@ final class PublishedArtifactVerifier
         }
     }
 
-    /** @param array<string, string> $expected */
+    /**
+     * The installed files have to be those of the qualified archive, which RP-FILES and RP-DIST checked: nothing
+     * missing, nothing added and nothing changed. The required files are looked for as well.
+     *
+     * @param array<string, string> $expected
+     */
     private function compare(string $directory, array $expected): void
     {
         $files = [];
@@ -336,9 +341,6 @@ final class PublishedArtifactVerifier
                 $this->failures[] = "The installed package holds {$path}, which the qualified archive does not";
             } elseif ($expected[$path] !== $hash) {
                 $this->failures[] = "The installed package differs: {$path}";
-            }
-            if (PackageContract::isProhibited($path)) {
-                $this->failures[] = "The installed package holds {$path}, which no distribution may";
             }
         }
     }

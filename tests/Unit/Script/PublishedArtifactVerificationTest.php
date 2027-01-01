@@ -238,6 +238,10 @@ final class PublishedArtifactVerificationTest extends TestCase
                 static fn(self $t) => $t->changedEvidence('"mechanical": "PASS"', '"mechanical": "FAIL"'),
                 'undetermined', null, 'mechanical',
             ],
+            'evidence without its commit' => [
+                static fn(self $t) => $t->changedEvidence('"sha": "' . $t->sha . '"', '"sha": "unknown"'),
+                'undetermined', null, 'incomplete',
+            ],
             'evidence of another package' => [
                 static fn(self $t) => $t->changedEvidence('"package": "maatify/php-exchange-rates"', '"package": "maatify/another"'),
                 'undetermined', null, 'another package',
@@ -300,8 +304,22 @@ final class PublishedArtifactVerificationTest extends TestCase
                 'undetermined', 'RE-VERIFY', 'did not install',
             ],
             'installed from source although a dist is there' => [
-                static fn(self $t) => ['composer' => $t->composerThatRecordsASourceInstallation()] + $t->options(),
+                static fn(self $t) => ['composer' => $t->composerThatRecords('"installation-source": "dist"', '"installation-source": "source"')] + $t->options(),
                 'channel', null, 'installed from source',
+            ],
+            'another version installed' => [
+                static fn(self $t) => ['composer' => $t->composerThatRecords('"version_normalized": "1.0.0.0-RC1"', '"version_normalized": "1.0.0.0-RC2"')] + $t->options(),
+                'channel', null, 'installed the version 1.0.0.0-RC2',
+            ],
+            'a required file that is not there, whatever the evidence lists' => [
+                static function (self $t): array {
+                    $options = $t->changedEvidence('"llms.txt": "' . hash_file('sha256', $t->fixture->path('llms.txt')) . '",', '');
+                    $t->fixture->delete('llms.txt');
+                    $t->fixture->channel($t->sha, archived: $t->fixture->commit());
+
+                    return $options;
+                },
+                'channel', null, 'lacks llms.txt',
             ],
         ];
     }
@@ -345,8 +363,8 @@ final class PublishedArtifactVerificationTest extends TestCase
         return ['evidence' => $evidence, 'evidence-sha256' => (string) hash_file('sha256', $evidence)] + $this->options();
     }
 
-    /** A stand-in for Composer: runs the real one, then records the installation as one from source. */
-    private function composerThatRecordsASourceInstallation(): string
+    /** A stand-in for Composer: runs the real one, then changes what it recorded in installed.json. */
+    private function composerThatRecords(string $search, string $replacement): string
     {
         $stand = $this->fixture->root . '/composer.php';
         $real  = getenv('COMPOSER_BINARY');
@@ -359,11 +377,13 @@ final class PublishedArtifactVerificationTest extends TestCase
                 $status  = proc_close($process);
                 $file    = 'vendor/composer/installed.json';
                 if ($status === 0 && is_file($file)) {
-                    file_put_contents($file, str_replace('"installation-source": "dist"', '"installation-source": "source"', file_get_contents($file)));
+                    file_put_contents($file, str_replace(%s, %s, file_get_contents($file)));
                 }
                 exit($status);
                 PHP,
             var_export($real === false ? null : $real, true),
+            var_export($search, true),
+            var_export($replacement, true),
         ));
 
         return $stand;

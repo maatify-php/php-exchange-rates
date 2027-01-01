@@ -137,6 +137,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 static fn(ReleaseFixture $f) => $f->write('examples/key.txt', '-----BEGIN ' . "PRIVATE KEY-----\n"),
                 'RP-DIST', 'examples/key.txt',
             ],
+            'a link' => [
+                static fn(ReleaseFixture $f) => symlink('01-first.php', $f->path('examples/latest.php')),
+                'RP-DIST', 'holds the link examples/latest.php',
+            ],
             'bytes the archive changes' => [
                 static function (ReleaseFixture $f): void {
                     $f->append('.gitattributes', "/llms.txt export-subst\n");
@@ -264,6 +268,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 },
                 'local changes',
             ],
+            'a directory that is not the root of a repository' => [
+                static fn(ReleaseFixture $f, string $sha) => [$f->target, $sha, '--repository=' . $f->path('src')],
+                'not the root of a Git repository',
+            ],
             'an output that holds files'    => [
                 static function (ReleaseFixture $f, string $sha): array {
                     mkdir($f->root . '/out');
@@ -297,13 +305,14 @@ final class ReleaseArtifactVerificationTest extends TestCase
     }
 
     /** @return array{int, string} */
-    private function command(string $target, string $sha): array
+    private function command(string $target, string $sha, string ...$options): array
     {
         return $this->fixture->script('verify-release-artifact.php', [
             $target,
             $sha,
             '--repository=' . $this->fixture->repository,
             '--output=' . $this->fixture->root . '/out',
+            ...array_values($options),
         ]);
     }
 
