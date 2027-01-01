@@ -26,6 +26,14 @@ final class MarkdownDocumentTest extends TestCase
         );
     }
 
+    public function testAFenceOfAQuoteClosesInsideTheQuote(): void
+    {
+        $text = (new MarkdownDocument("> ```\n> CODE\n> ```\n> QUOTED"))->text();
+
+        self::assertStringNotContainsString('CODE', $text);
+        self::assertStringContainsString('QUOTED', $text);
+    }
+
     /** @return array<string, array{string}> */
     public static function fences(): array
     {
