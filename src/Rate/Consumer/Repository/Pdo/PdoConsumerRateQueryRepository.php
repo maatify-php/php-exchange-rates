@@ -49,7 +49,10 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
      */
     public function findPairRate(string $baseCurrencyCode, string $targetCurrencyCode, ?int $providerId): ?array
     {
-        $params = ['base_code' => strtoupper($baseCurrencyCode), 'target_code' => strtoupper($targetCurrencyCode)];
+        $params = [
+            'base_code'   => InputRules::currency('base_currency_code', $baseCurrencyCode),
+            'target_code' => InputRules::currency('target_currency_code', $targetCurrencyCode),
+        ];
 
         $providerFilter = '';
         if ($providerId !== null) {
@@ -92,7 +95,10 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
     {
         InputRules::moment('moment', $moment);
 
-        $params = ['base_code' => strtoupper($baseCurrencyCode), 'target_code' => strtoupper($targetCurrencyCode)];
+        $params = [
+            'base_code'   => InputRules::currency('base_currency_code', $baseCurrencyCode),
+            'target_code' => InputRules::currency('target_currency_code', $targetCurrencyCode),
+        ];
 
         $providerFilter = '';
         if ($providerId !== null) {
@@ -138,7 +144,7 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
         string $baseCurrencyCode,
         ?int   $providerId,
     ): ConsumerRateCollectionDTO {
-        $base   = strtoupper($baseCurrencyCode);
+        $base   = InputRules::currency('base_currency_code', $baseCurrencyCode);
         $params = ['base_code' => $base];
 
         $providerFilter = '';

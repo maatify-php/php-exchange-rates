@@ -128,8 +128,8 @@ final class PdoRateHistoryQueryRepository implements RateHistoryQueryRepositoryI
         int     $perPage,
         ?int    $providerId,
     ): array {
-        $base   = strtoupper($baseCurrencyCode);
-        $target = strtoupper($targetCurrencyCode);
+        $base   = InputRules::currency('base_currency_code', $baseCurrencyCode);
+        $target = InputRules::currency('target_currency_code', $targetCurrencyCode);
 
         $params = ['base_code' => $base, 'target_code' => $target];
         $where  = 'WHERE `h`.`base_currency_code` = :base_code AND `h`.`target_currency_code` = :target_code';
@@ -154,8 +154,8 @@ final class PdoRateHistoryQueryRepository implements RateHistoryQueryRepositoryI
     ): ?string {
         InputRules::moment('at_datetime', $atDatetime);
 
-        $base   = strtoupper($baseCurrencyCode);
-        $target = strtoupper($targetCurrencyCode);
+        $base   = InputRules::currency('base_currency_code', $baseCurrencyCode);
+        $target = InputRules::currency('target_currency_code', $targetCurrencyCode);
 
         $params = [
             'base_code'   => $base,

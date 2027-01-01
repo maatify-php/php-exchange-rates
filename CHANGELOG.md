@@ -38,6 +38,7 @@ All notable changes to this package will be documented here.
 - `PdoProviderCommandRepository` and `PdoRateCommandRepository` no longer take a `ScopedOrderingManager`, and `RateCommandService` no longer takes one either.
 - `RateCommandRepositoryInterface::create()` checks itself that the provider exists, is active and is not deleted. The service did it before.
 - A `list()` filter that cannot be used is refused with `ExchangeRatesInvalidArgumentException` instead of being ignored or read as another value. A blank filter is not applied, in every list. `ExchangeRatesInvalidArgumentException::invalidFlag()` is new.
+- The reads of `ConsumerRateQueryService`, `RateHistoryQueryService::listByPair()` and `findRateAt()`, and their PDO repositories, take a currency code by the rule of the writes: three letters, trimmed and made uppercase. Another text is refused with `ExchangeRatesInvalidArgumentException` instead of being compared as it is.
 - A page number or a page size below 1 is read as 1. It was a database error, or a page without rows.
 - A count that cannot be read is a `PaginationExecutionException` of `maatify/php-persistence`. `ExchangeRatesStorageException::countFailed()` is gone, and `orderIsBusy()` is new.
 - The package is `maatify/php-exchange-rates`, licensed under the Maatify Proprietary License instead of MIT.
@@ -72,3 +73,4 @@ All notable changes to this package will be documented here.
 - `recorded_from` and `recorded_to` of the history list are checked, and so is the moment `findRateAt()` of both repositories takes. An invalid date gave wrong rows on MariaDB and a `PDOException` on MySQL.
 - A list filter such as the id `1.9` or the flag `'true'` no longer turns into another id or the opposite flag.
 - The search of the lists takes `%` and `_` as text. It matched them as wildcards.
+- A consumer or history read for a text such as `ÚSD` no longer answers with the rate of `USD`, and one for a code with a space before it finds its rate.
