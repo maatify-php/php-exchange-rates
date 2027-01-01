@@ -36,7 +36,8 @@ try {
         Options::path($options['output']),
         Shell::composer(isset($options['composer']) ? Options::path($options['composer']) : null),
         $options['channel'] ?? null,
-        $source !== null && is_dir($source) ? Options::path($source) : $source,
+        // is_dir() also answers for a file:// address, which is not a path to prefix.
+        $source !== null && ! str_contains($source, '://') && is_dir($source) ? Options::path($source) : $source,
         $options['distribution'] ?? 'git-archive',
     );
     $result = $verifier->verify(
