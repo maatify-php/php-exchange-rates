@@ -265,7 +265,7 @@ The scripts in [`examples/`](examples/) run against a real database: a first rat
 
 ## Quality Status
 
-No version is released yet. On every pull request the [CI workflow](.github/workflows/ci.yml) runs:
+No version is released yet. On every pull request to `main` the [CI workflow](.github/workflows/ci.yml) runs:
 
 - PHPStan at level max with no suppressions, and the code style check
 - the Unit suite, and the Integration suite on a real server: PHP 8.4, 8.5 and 8.6 on MariaDB 11.8, and PHP 8.4 also on MariaDB 11.4 and MySQL 8.4

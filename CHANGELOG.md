@@ -73,4 +73,4 @@ All notable changes to this package will be documented here.
 - `recorded_from` and `recorded_to` of the history list are checked, and so is the moment `findRateAt()` of both repositories takes. An invalid date gave wrong rows on MariaDB and a `PDOException` on MySQL.
 - A list filter such as the id `1.9` or the flag `'true'` no longer turns into another id or the opposite flag.
 - The search of the lists takes `%` and `_` as text. It matched them as wildcards.
-- A consumer or history read for a text such as `ÚSD` no longer answers with the rate of `USD`, and one for a code with a space before it finds its rate.
+- A consumer read, `listByPair()` or `findRateAt()` for a text such as `ÚSD` no longer answers with the rate of `USD`, and one for a code with a space before it finds its rate.

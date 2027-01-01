@@ -22,7 +22,7 @@ Capabilities:
 
 Each capability holds its `Management/` side. `Rate` also has a `Consumer/` side, which exposes only rates a consumer may use. `Facade/` holds the three [facades](#facades), which serve all the capabilities, and `Service/` the internal service both writing facades use. `Exception/` and `Enum/`, which holds the error codes and the result of a rate update, are shared by the whole package. `Common/` holds internal input rules that several capabilities use, and `Repository/Pdo/` holds what several PDO repositories use: the transaction of a write, the lock on the order, the row behind a code or a pair, and the pages of a list. Neither is public API.
 
-**Operational reads:** in scope. The package owns providers, rates and their history, and the query services of the `Management/` sides list, filter and count them, so an application does not read the tables itself.
+**Operational reads:** in scope. The package owns providers, rates and their history, and the query services of the `Management/` sides list, filter and count them, so an application does not read the tables itself. Their reports are rows and the two counts of a page, `total` and `filtered`. Not provided: aggregates or grouped results, such as a minimum, an average or the changes per period; a filter by target currency on the rate list, whose search covers it; and exports, permissions and screens, which belong to the application.
 
 ---
 
@@ -58,7 +58,7 @@ $inside  = ExchangeRatesInTransaction::fromPdo($pdo);       // writes inside you
 
 `fromPdo()` takes a `ClockInterface` as a second argument. Without one it uses UTC. It refuses a connection that is not `pdo_mysql` or does not use `PDO::ERRMODE_EXCEPTION`, with `ExchangeRatesInvalidArgumentException`. Autocommit stays on, as in [section 9](#9-construction).
 
-A code and a currency are accepted in any case and with spaces around them. A `DateTimeImmutable` is moved to the time zone of the clock and stored to the second. With a zone that has summer time, the order of two moments inside the hour that comes twice is not kept.
+A code and a currency are accepted in any case and with spaces around them. A provider code is compared as its column compares it, so accents do not tell two codes apart. A `DateTimeImmutable` is moved to the time zone of the clock and stored to the second. With a zone that has summer time, the order of two moments inside the hour that comes twice is not kept.
 
 ### `ExchangeRates`
 
@@ -74,7 +74,7 @@ Reads only a rate that is enabled and not deleted, of a provider that is enabled
 - A currency into itself is the amount rounded. No rate and no provider is looked up.
 - The opposite pair is never computed.
 - With no rate, `convert()` throws `ExchangeRatesNotFoundException`. When a rate exists but it or its provider is disabled, it throws `ExchangeRatesConflictException` instead, which says so.
-- A provider code that does not exist is not found, in all three methods; a deleted or disabled provider has no rate to read.
+- A provider code that does not exist is not found, in all three methods, except when `convert()` is given one currency twice; a deleted or disabled provider has no rate to read.
 
 ### `ExchangeRatesManager`
 
@@ -215,13 +215,14 @@ Every `list…()` method answers with the same shape:
 - A page number or a page size below 1 is read as 1. A page after the last one is empty and keeps its number.
 - `RateHistoryQueryService::list()` gives at most 100 rows a page. The other lists have no upper limit, so the application sets one.
 - Rows with the same place or the same moment are ordered by `id`, so a row is never repeated on the next page while the data stays the same.
+- A provider, rate or history DTO serializes to JSON with its property names in snake_case, and a collection as the list of its items. `ConsumerRateDTO` is shown in [section 8](#8-consumer--rate).
 
 ### Filters and search
 
 The `list()` methods of the three query services take a search text and column filters.
 
 - A filter that is absent, `null` or a blank string is not applied. Keys that a list does not name are not read.
-- A value a filter cannot use is refused with `ExchangeRatesInvalidArgumentException`, so a list never answers a filter other than the one it was given. Each list names the values of its filters below.
+- A value a filter cannot use is refused with `ExchangeRatesInvalidArgumentException`, so a value is never read as another one. Each list names its filters and their values below.
 - The search finds its text, without the spaces around it, anywhere in the columns it covers. Every character stands for itself, `%` and `_` included. A blank search is not applied.
 - Text filters and the search compare as the columns do (`utf8mb4_unicode_ci`), so case and accents do not count.
 - The PDO repositories check the filters. A query repository of your own must check them too.
@@ -308,7 +309,7 @@ Three kinds of exception leave the package ([ER-DEC-003](https://github.com/maat
 - **Those of `maatify/php-persistence`**, unchanged, from the transactions, the ordering and the pages it runs. They implement `PhpPersistenceExceptionInterface` and are `MaatifyException` too. They mean that the database or the connection did not do what the package asked, for example `PaginationExecutionException` when a count cannot be read, so they are not answers to a wrong input.
 - **`PDOException`**, unchanged, for a database failure it does not expect, such as a lost connection.
 
-A value to be stored that a column cannot hold is refused before it reaches the database, and so is a currency code, a moment, an id filter or a flag that a read cannot use. A provider code, a name and a search text to look up are only compared with what is stored, so one that nothing matches finds nothing.
+A value to be stored that a column cannot hold is refused before it reaches the database, and so is a currency code, a moment, an id filter or a flag that a read cannot use. A name and a search text to look up, and the code given to `getByCode()` or `findByCode()`, are only compared with what is stored, so one that nothing matches finds nothing.
 
 ### Answering from the type
 
@@ -431,7 +432,7 @@ Every method of the two command repositories is one complete write and throws `E
 | Method | Returns | Notes |
 |---|---|---|
 | `findById(int $id)` | `?ProviderDTO` | **Includes soft-deleted rows.** Returns `null` only when id does not exist. Caller must check `$dto->deletedAt`. |
-| `findByCode(string $code)` | `?ProviderDTO` | Excludes soft-deleted. The code is compared as given, as the column compares it |
+| `findByCode(string $code)` | `?ProviderDTO` | Excludes soft-deleted. The code is trimmed and made uppercase, then compared as the column compares it |
 | `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array` | See [Pages](#pages). Throws `ExchangeRatesInvalidArgumentException` for a filter it cannot use |
 
 ### DTOs
@@ -482,14 +483,14 @@ public function __construct(
 | Method | Throws | Notes |
 |---|---|---|
 | `getById(int $id): ProviderDTO` | `ExchangeRatesNotFoundException` | |
-| `getByCode(string $code): ProviderDTO` | `ExchangeRatesNotFoundException` | The code is compared as given, as the column compares it |
+| `getByCode(string $code): ProviderDTO` | `ExchangeRatesNotFoundException` | The code is trimmed and made uppercase, then compared as the column compares it |
 | `list(int $page, int $perPage, ?string $globalSearch = null, array $columnFilters = []): array` | `ExchangeRatesInvalidArgumentException` | For a filter that cannot be used; see [Filters and search](#filters-and-search) |
 
 ### Column filters for `list()`
 
 | Key | Type | Behaviour |
 |---|---|---|
-| `name` | Text | The whole name, not trimmed |
+| `name` | Text | The whole name, compared as the column compares it; spaces before it count |
 | `code` | Text | The whole code; trimmed and made uppercase |
 | `is_active` | Flag | Filter by status |
 | `deleted` | Flag | `1` = show only deleted; `0` = exclude deleted (default) |

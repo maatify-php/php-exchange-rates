@@ -114,6 +114,10 @@ $manager->restoreRate('ECB', 'USD', 'EGP');
 $manager->enableRate('ECB', 'USD', 'EGP');
 ```
 
+- **Input:** the provider's code and the pair.
+- **Result:** after `enableRate()` the rate is read again, with its value and its history.
+- **Boundary:** each of the three calls is a complete write. A restored row comes back disabled and last in its order.
+
 ## Your own transaction
 
 ```php
@@ -139,4 +143,18 @@ If the connection is lost while a commit runs, yours or the package's, you do no
 
 ## Screens and reports
 
-The services work with ids and give DTOs: paginated lists with search and filters, the history of a rate and of a pair, and all the active rates of a currency. Build them as in [section 9 of the Reference](../../EXCHANGE_RATES_PACKAGE_REFERENCE.md#9-construction); example 4 shows them together with the facades. Check the permissions of your own users before calling a write: the package knows nothing about them.
+The services work with ids and give DTOs: paginated lists with search and filters, the history of a rate and of a pair, and all the active rates of a currency. Build them as in [section 9 of the Reference](../../EXCHANGE_RATES_PACKAGE_REFERENCE.md#9-construction); example 4 shows them together with the facades.
+
+```php
+$list = new RateQueryService(new PdoRateQueryRepository($pdo));
+$page = $list->list(1, 20, 'EGP', ['is_active' => 1]);   // page, rows a page, search text, filters
+
+foreach ($page['data'] as $rate) {
+    echo $rate->baseCurrencyCode, ' ', $rate->targetCurrencyCode, ' ', $rate->rate, PHP_EOL;
+}
+echo $page['pagination']['filtered'];                    // all the rows that match, of every page
+```
+
+- **Input:** a page number and size, a search text and [the filters of the list](../../EXCHANGE_RATES_PACKAGE_REFERENCE.md#filters-and-search).
+- **Result:** `data` holds the rows of the page as DTOs, and `pagination` the page, its size, `total` and `filtered`.
+- **Boundary:** a filter value that cannot be used is refused, and a key the list does not name is not read. Only the history list limits the size of a page, so set your own limit for the others. Check the permissions of your own users before a list or a write: the package knows nothing about them.

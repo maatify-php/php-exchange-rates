@@ -8,7 +8,7 @@ use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 
 /**
  * The column filters of a list. A filter that is absent, null or blank asks for nothing. A value that the
- * filter cannot use is refused, so a list never answers a filter other than the one it was given.
+ * filter cannot use is refused, so a value is never read as another one. A key a list does not ask for is not read.
  *
  * @internal
  */
