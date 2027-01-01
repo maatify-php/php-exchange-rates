@@ -317,10 +317,10 @@ Two checks surround a release ([CI Workflow Standard](https://github.com/maatify
 
 #### Before the release: the artifact
 
-Check out the commit, without local changes, then run:
+Check out the commit, without local changes, set `VERSION` to the exact version, then run:
 
 ```bash
-composer verify:release-artifact -- 1.0.0-rc.1 "$(git rev-parse HEAD)" --output=../release-1.0.0-rc.1
+composer verify:release-artifact -- "$VERSION" "$(git rev-parse HEAD)" --output="../release-$VERSION"
 ```
 
 It builds the git archive and the Composer archive of that commit and writes both, with `evidence.json`, to `--output`, which has to be new or empty. The [Release Artifact Verification workflow](.github/workflows/release-verification.yml), started by hand with a version and a commit of `main`, runs the same command and keeps the evidence as an artifact of the run for 90 days.
@@ -332,10 +332,10 @@ Every obligation of a release has a proof mode. A mechanical one is checked by t
 | `RP-MANIFEST` | mechanical | name and type in `composer.json`, no `version`, no unreleased requirement, `composer validate --strict` |
 | `RP-FILES` | mechanical | in both archives: every required file, every file of `src/`, `schema/` and `examples/`, and the target of every local link of a shipped document |
 | `RP-DIST` | mechanical | both archives hold only files of the commit, byte for byte, and no governance, lock file, machine file or private key |
-| `RP-ID-TARGET` | mechanical and review | `README.md` names the version |
+| `RP-ID-TARGET` | mechanical and review | `README.md` names the version outside code blocks |
 | `RP-INSTALL` | mechanical and review | `README.md` has a `composer require` of exactly that version |
 | `RP-CL-STRUCT` | mechanical | one section `## [version]`, without a date, first below `[Unreleased]` |
-| `RP-SEC-LIFECYCLE` | mechanical and review | `SECURITY.md` names the version |
+| `RP-SEC-LIFECYCLE` | mechanical and review | `SECURITY.md` names the version outside code blocks |
 | `RP-NO-FALSE-PUB`, `RP-TIME-SCOPE`, `RP-CL-SEMANTIC` | review | reported as pending, with notes that may help |
 
 Exit code 0 means that the mechanical checks pass, not that the commit is release-qualified. The Lead reads the release documents, judges the review obligations and records the acceptance in the work record, with the version, the commit and the SHA-256 of `evidence.json` that the command prints. Exit code 1 is a failed check, 2 a verification that could not run.
@@ -343,8 +343,10 @@ Exit code 0 means that the mechanical checks pass, not that the commit is releas
 #### After the publication: what Composer installs
 
 ```bash
-composer verify:published-artifact -- --evidence=../release-1.0.0-rc.1/evidence.json --evidence-sha256=<recorded SHA-256> --acceptance=<where the acceptance is recorded> --output=../published-1.0.0-rc.1
+composer verify:published-artifact -- --evidence="../release-$VERSION/evidence.json" --evidence-sha256="$EVIDENCE_SHA256" --acceptance="$ACCEPTANCE" --output="../published-$VERSION"
 ```
+
+`EVIDENCE_SHA256` is the hash the acceptance records, and `ACCEPTANCE` says where that record is.
 
 In a new project with its own Composer home and cache, and without the `COMPOSER_*` settings of the caller (`COMPOSER_AUTH` aside), it installs exactly that version with `dist` preferred and no fallback to source. It passes only when the package was installed from `dist`, the `dist` and `source` references are the qualified commit, the tag `v<version>` of the source repository points to it, and the installed files are exactly the files of the qualified git archive. It writes `pav.json`, with the project's `composer.json`, `composer.lock`, `installed.json` and the Composer log.
 

@@ -36,6 +36,10 @@ final class ReleaseArtifactVerifier
     /** @var array<string, list<string>> what the Lead may want to know for the review, by obligation */
     private array $facts = [];
 
+    private string $target = '';
+
+    private string $sha = '';
+
     /**
      * @param string       $repository the root of the Git repository of the package
      * @param string       $output     a new or empty directory for the archives and the evidence
@@ -60,6 +64,7 @@ final class ReleaseArtifactVerifier
     {
         $this->requireVerifiable($target, $sha);
         $this->failures = $this->facts = [];
+        [$this->target, $this->sha] = [$target, $sha];
         Shell::makeDirectory($this->output);
 
         $work = Shell::temporaryDirectory();
@@ -125,9 +130,9 @@ final class ReleaseArtifactVerifier
     }
 
     /** @return string the report of the last verify(), which names every obligation and its result */
-    public function report(string $target, string $sha): string
+    public function report(): string
     {
-        $lines = ['Release Artifact Verification of ' . PackageContract::NAME, "target {$target}, commit {$sha}", ''];
+        $lines = ['Release Artifact Verification of ' . PackageContract::NAME, "target {$this->target}, commit {$this->sha}", ''];
         foreach ($this->obligations() as $name => $obligation) {
             $result = match (true) {
                 $obligation['mechanical'] === null => 'review of the Lead pending',
@@ -224,10 +229,12 @@ final class ReleaseArtifactVerifier
             }
         }
 
-        foreach (PackageContract::missing(array_keys($hashes), array_keys($tree)) as $path) {
+        // PHP makes an int of an array key such as "2027", so the paths are turned back into strings.
+        $held = array_map(strval(...), array_keys($hashes));
+        foreach (PackageContract::missing($held, array_map(strval(...), array_keys($tree))) as $path) {
             $this->fail('RP-FILES', "{$name} lacks {$path}");
         }
-        $this->checkLinks($name, $directory, array_keys($hashes));
+        $this->checkLinks($name, $directory, $held);
 
         return $hashes;
     }
@@ -305,9 +312,9 @@ final class ReleaseArtifactVerifier
             is_file("{$checkout}/{$path}") ? (string) file_get_contents("{$checkout}/{$path}") : '',
         );
 
-        $readme = $read('README.md')->visible();
-        if (! self::names($readme, $target)) {
-            $this->fail('RP-ID-TARGET', "README.md does not name {$target}");
+        // A version in an example says nothing about the artifact, so its name is looked for outside code blocks.
+        if (! self::names($read('README.md')->text(), $target)) {
+            $this->fail('RP-ID-TARGET', "README.md does not name {$target} outside code blocks");
         }
         foreach (PackageContract::RELEASE_DOCUMENTS as $document) {
             preg_match_all('/\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.?\d+)?/i', $read($document)->visible(), $versions);
@@ -317,10 +324,10 @@ final class ReleaseArtifactVerifier
             }
         }
 
-        $this->checkInstallCommands($readme, $target);
+        $this->checkInstallCommands($read('README.md')->visible(), $target);
         $this->checkChangelog($read('CHANGELOG.md'), $target);
 
-        $security = $read('SECURITY.md')->visible();
+        $security = $read('SECURITY.md')->text();
         if (! self::names($security, $target)) {
             $this->fail('RP-SEC-LIFECYCLE', "SECURITY.md does not name {$target}, so it labels no lifecycle of this artifact");
         }

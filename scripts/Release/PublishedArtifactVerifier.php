@@ -331,6 +331,7 @@ final class PublishedArtifactVerifier
             $this->failures[] = "The installed package lacks {$path}";
         }
         foreach ($files as $path => $hash) {
+            $path = (string) $path; // PHP makes an int of an array key such as "2027"
             if (! isset($expected[$path])) {
                 $this->failures[] = "The installed package holds {$path}, which the qualified archive does not";
             } elseif ($expected[$path] !== $hash) {

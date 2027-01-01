@@ -152,6 +152,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 static fn(ReleaseFixture $f) => $f->replace('README.md', $f->target, $f->target . '0'),
                 'RP-ID-TARGET', 'README.md does not name',
             ],
+            'the target only in a code block of the README' => [
+                static fn(ReleaseFixture $f) => $f->write('README.md', "# Exchange Rates\n\n```bash\ncomposer require " . ReleaseFixture::PACKAGE . ":{$f->target}\n```\n"),
+                'RP-ID-TARGET', 'outside code blocks',
+            ],
             'an install command without the target' => [
                 static fn(ReleaseFixture $f) => $f->replace('README.md', ':' . $f->target . '`', '`'),
                 'RP-INSTALL', 'no composer require',
@@ -185,6 +189,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 static fn(ReleaseFixture $f) => $f->replace('CHANGELOG.md', "## [{$f->target}]", "```markdown\n## [{$f->target}]\n```"),
                 'RP-CL-STRUCT', 'no section',
             ],
+            'security with the target only in an example' => [
+                static fn(ReleaseFixture $f) => $f->write('SECURITY.md', "No version is published yet.\n\n```text\n{$f->target}\n```\n"),
+                'RP-SEC-LIFECYCLE', 'SECURITY.md does not name',
+            ],
             'security without the target' => [
                 static fn(ReleaseFixture $f) => $f->write('SECURITY.md', "No version is published yet.\n"),
                 'RP-SEC-LIFECYCLE', 'SECURITY.md does not name',
@@ -209,6 +217,17 @@ final class ReleaseArtifactVerificationTest extends TestCase
         self::assertSame('FAIL', $failed['mechanical'], $output);
         self::assertStringContainsString($message, implode("\n", array_filter($this->section($failed, 'failures'), 'is_string')), $output);
         self::assertStringContainsString('Release Artifact Verification: FAILED', $output);
+    }
+
+    public function testAFileNamedByDigitsOnlyIsAFileLikeAnyOther(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $this->fixture->write('2027', "x\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        self::assertSame(0, $exit, $output);
+        self::assertArrayHasKey('2027', $this->section($this->section($this->section($this->evidence(), 'archives'), 'git-archive'), 'files'));
     }
 
     public function testAHeadingInAnExampleAndACommentIsNotASection(): void

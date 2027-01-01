@@ -72,6 +72,12 @@ final class MarkdownDocument
         return implode("\n", array_column($this->lines, 0));
     }
 
+    /** @return string the visible lines outside code blocks: what the document says, without its examples */
+    public function text(): string
+    {
+        return implode("\n", array_column(array_filter($this->lines, static fn(array $line): bool => ! $line[1]), 0));
+    }
+
     /** @return list<string> the level-2 headings outside code, without trailing space */
     public function sections(): array
     {

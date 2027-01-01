@@ -31,7 +31,7 @@ try {
         Shell::composer(),
     );
     $evidence = $verifier->verify($target, $sha);
-    echo $verifier->report($target, $sha);
+    echo $verifier->report();
     exit($evidence['mechanical'] === 'PASS' ? 0 : 1);
 } catch (\RuntimeException $error) {
     fwrite(STDERR, 'Cannot verify: ' . $error->getMessage() . PHP_EOL);

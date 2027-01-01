@@ -89,7 +89,10 @@
       "Composer\\Config::disableProcessTimeout",
       "scripts/with-integration-db.sh scripts/integration-suite.sh"
     ],
-    "test:unit": "phpunit --testsuite Unit",
+    "test:unit": [
+      "Composer\\Config::disableProcessTimeout",
+      "phpunit --testsuite Unit"
+    ],
     "verify:php-constraint": "@php scripts/verify-php-constraint.php",
     "verify:published-artifact": [
       "Composer\\Config::disableProcessTimeout",

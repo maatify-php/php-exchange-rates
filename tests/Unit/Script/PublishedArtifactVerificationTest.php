@@ -51,10 +51,24 @@ final class PublishedArtifactVerificationTest extends TestCase
     private function publish(string $target = '1.0.0-rc.1'): void
     {
         $this->fixture = self::qualified($target)->copy();
-        $this->sha     = $this->fixture->head();
+        $this->tagAndServe();
+    }
 
-        $this->fixture->git('tag', 'v' . $target, $this->sha);
+    private function tagAndServe(): void
+    {
+        $this->sha = $this->fixture->head();
+        $this->fixture->git('tag', 'v' . $this->fixture->target, $this->sha);
         $this->fixture->channel($this->sha);
+    }
+
+    /** Qualifies the fixture of the test again, after $change. */
+    private function requalify(\Closure $change): void
+    {
+        $change($this->fixture);
+        [$exit, $output] = $this->fixture->script('verify-release-artifact.php', [
+            $this->fixture->target, $this->fixture->commit(), '--repository=' . $this->fixture->repository, '--output=' . $this->fixture->root . '/again',
+        ]);
+        self::assertSame(0, $exit, $output);
     }
 
     /** @return array<string, string> the options of a run, each as "--name=value" */
@@ -130,6 +144,46 @@ final class PublishedArtifactVerificationTest extends TestCase
         self::assertFileExists($this->fixture->root . '/published/installed.json');
         self::assertFileExists($this->fixture->root . '/published/composer.lock');
         self::assertStringContainsString('Published Artifact Verification: PASS', $output);
+    }
+
+    public function testAFileNamedByDigitsOnlyIsAFileLikeAnyOther(): void
+    {
+        $this->fixture = self::qualified('1.0.0-rc.1')->copy();
+        $this->requalify(static fn(ReleaseFixture $f) => $f->write('2027', "x\n"));
+        $this->tagAndServe();
+        $evidence = $this->fixture->root . '/again/evidence.json';
+
+        [$exit, $output] = $this->verify(['evidence' => $evidence, 'evidence-sha256' => (string) hash_file('sha256', $evidence)] + $this->options());
+
+        self::assertSame(0, $exit, $output);
+        self::assertArrayHasKey('2027', $this->section($this->published(), 'files'));
+    }
+
+    public function testTheDistributionThatIsNamedIsTheOneCompared(): void
+    {
+        $this->fixture = self::qualified('1.0.0-rc.1')->copy();
+        // The Composer archive leaves out the tests, and the git archive holds them.
+        $this->requalify(static fn(ReleaseFixture $f) => $f->replace('composer.json', '"type": "library",', '"type": "library", "archive": {"exclude": ["/tests"]},'));
+        $this->tagAndServe();
+        $evidence = $this->fixture->root . '/again/evidence.json';
+        $options  = ['evidence' => $evidence, 'evidence-sha256' => (string) hash_file('sha256', $evidence)] + $this->options();
+
+        [$exit, $output] = $this->verify($options);
+        self::assertSame(0, $exit, $output);
+
+        [$exit, $output] = $this->verify(['distribution' => 'composer-archive', 'output' => $this->fixture->root . '/compared'] + $options);
+        self::assertSame(1, $exit, $output);
+        self::assertStringContainsString('holds tests/RateTest.php', $output);
+    }
+
+    public function testAnUnknownDistributionIsRefused(): void
+    {
+        $this->publish();
+
+        [$exit, $output] = $this->verify(['distribution' => 'zip'] + $this->options());
+
+        self::assertSame(2, $exit, $output);
+        self::assertStringContainsString('git-archive or composer-archive', $output);
     }
 
     public function testTheEnvironmentOfTheCallerDoesNotDecideTheInstallation(): void
