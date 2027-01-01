@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\ExchangeRates\Tests\Integration;
 
 use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
+use Maatify\ExchangeRates\Rate\Consumer\Repository\Pdo\PdoConsumerRateQueryRepository;
 use Maatify\ExchangeRates\Rate\Management\Command\UpdateRateCommand;
 use Maatify\ExchangeRates\Tests\Integration\Support\MariaDbTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -121,7 +122,11 @@ final class ConsumerRateTest extends MariaDbTestCase
             'the current rate, target' => [static fn(self $test, string $code) => $test->consumer()->currentRate('USD', $code)],
             'the rates of a base'      => [static fn(self $test, string $code) => $test->consumer()->activeRatesForBase($code)],
             'the history of a pair'    => [static fn(self $test, string $code) => $test->history()->listByPair($code, 'EGP')],
+            'the history, target'      => [static fn(self $test, string $code) => $test->history()->listByPair('USD', $code)],
             'the value at a moment'    => [static fn(self $test, string $code) => $test->history()->findRateAt($code, 'EGP', self::NOW)],
+            'that value, target'       => [static fn(self $test, string $code) => $test->history()->findRateAt('USD', $code, self::NOW)],
+            'the usable value, base'   => [static fn(self $test, string $code) => (new PdoConsumerRateQueryRepository($test->pdo))->findRateAt($code, 'EGP', self::NOW, null)],
+            'the usable value, target' => [static fn(self $test, string $code) => (new PdoConsumerRateQueryRepository($test->pdo))->findRateAt('USD', $code, self::NOW, null)],
         ];
     }
 
