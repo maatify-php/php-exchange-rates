@@ -56,3 +56,13 @@ Keeping the authority and its records inside the package lets them move with it 
 - Before changing the package, read its own `ACTIVE` decisions and the `ACTIVE` Host decisions whose declared scope includes it.
 - If a package decision or a pinned standard conflicts with a binding Host decision, stop the affected work and ask the Owner.
 - When the package moves to its own repository, its own Decision Index becomes the root index there and the Host listing ends. Point 3 no longer has a Host to apply to, and this record is reviewed together with the profile activations.
+
+## Review
+
+**2027-01-01.** The package is in its own repository, and its profile activations were resolved again for that topology. The review that the last consequence above asks for found:
+
+- Point 1 stands unchanged. The governed root is now the repository root.
+- Point 2 stands: package decisions are recorded here under `ER-DEC-NNN` identifiers. Its listing in a Host index has ended, as the point itself provides.
+- Point 3 has no further effect, because no Host repository contains the package.
+
+Nothing of the decision is changed or replaced, so the record stays `ACTIVE`. Its title and scope keep the wording under which it was decided.

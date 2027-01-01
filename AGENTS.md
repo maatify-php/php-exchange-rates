@@ -1,13 +1,14 @@
 # Repository Instructions
 
-This package is an independent library in its own repository. Its governing authority is this file, [STANDARDS_MANIFEST.md](docs/php-engineering-standards/STANDARDS_MANIFEST.md) and the [Decision Index](docs/decisions/DECISIONS_INDEX.md).
+Resolve governing authority from this file, [STANDARDS_MANIFEST.md](docs/php-engineering-standards/STANDARDS_MANIFEST.md) and the [Decision Index](docs/decisions/DECISIONS_INDEX.md), and read the role and authority clauses and the task-applicable clauses of the [AI Collaboration Workflow](docs/php-engineering-standards/standards/ai/AI_COLLABORATION_WORKFLOW_AR.md), following its context lifecycle (§7.1) and [Standards Adoption Standard §10.1](docs/php-engineering-standards/standards/STANDARDS_ADOPTION_STANDARD_AR.md).
 
-- **Normal tasks:** follow [Standards Adoption Standard §10.1](docs/php-engineering-standards/standards/STANDARDS_ADOPTION_STANDARD_AR.md). Read the clauses that apply to the task from the locally pinned standards, including the role and authority clauses of the [AI Collaboration Workflow](docs/php-engineering-standards/standards/ai/AI_COLLABORATION_WORKFLOW_AR.md). No upstream access is needed.
+- **Normal tasks:** reconcile locally from the Manifest and the pinned standards and assets (§10.1). No upstream access is needed.
 - **Adoption, upgrade or manifest validation:** follow §10.2 and §16.6 of the same standard. Do not edit the pinned files by hand.
-- **Decisions:** read the `ACTIVE` decisions that apply before changing a concern they cover. Record new package decisions here under `ER-DEC-NNN` identifiers.
+- **Operational Skills:** use only the locally pinned paths recorded in the `Pinned Operational Assets Set` of the Manifest, starting with [maatify-standards-context-lifecycle](.agents/skills/maatify-standards-context-lifecycle/SKILL.md). Link-only Claude adapters are under `.claude/skills/`, and the deterministic helper is `.agents/helpers/maatify-governance-context.php`.
+- **Decisions:** read the `ACTIVE` decisions that apply before changing a concern they cover. Record new package decisions under `ER-DEC-NNN` identifiers.
 
-The package must not depend on Host code, configuration or data. Host-specific seeds, wiring and migrations belong to the consuming Host.
+This repository is an independent Composer library. It builds and verifies on its own: `composer install`, then `composer check:static`, `composer test` and `composer test:consumer` (see [README — Development](README.md#development)). It must not depend on the code, configuration or data of an application that uses it; seeds, wiring and migrations belong to that application.
 
-The current implementation predates this adoption and does not yet conform to every applicable standard. New code follows the source topology declared in the [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md).
+New code follows the source topology declared in the [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md).
 
-The [Decision Index](docs/decisions/DECISIONS_INDEX.md) lists every recorded project-specific rule. No approved exceptions or path-scoped `AGENTS.md` files are recorded.
+Project-specific rules and approved exceptions are recorded in the [Decision Index](docs/decisions/DECISIONS_INDEX.md) or in this file. This file records none beyond the rules above. No path-scoped `AGENTS.md` files apply.
