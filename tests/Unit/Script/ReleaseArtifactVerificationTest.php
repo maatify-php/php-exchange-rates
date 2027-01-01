@@ -281,6 +281,21 @@ final class ReleaseArtifactVerificationTest extends TestCase
         self::assertSame(0, $exit, $output);
     }
 
+    public function testOnlyCommandsOfThisPackageAreNotedForTheReview(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $this->fixture->append('README.md', "\n`composer require " . ReleaseFixture::PACKAGE . "-extra`\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        self::assertSame(0, $exit, $output);
+        $install = $this->section($this->section($this->evidence(), 'obligations'), 'RP-INSTALL');
+        self::assertSame(
+            ['README.md: composer require ' . ReleaseFixture::PACKAGE . ':' . $this->fixture->target],
+            $this->section($install, 'facts'),
+        );
+    }
+
     public function testTheGitSettingsOfTheCallerDoNotChangeWhatIsVerified(): void
     {
         $this->fixture = new ReleaseFixture();
