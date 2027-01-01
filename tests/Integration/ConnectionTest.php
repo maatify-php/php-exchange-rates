@@ -20,21 +20,26 @@ use Maatify\ExchangeRates\Tests\Integration\Support\MariaDbTestCase;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/** The package reads its rows by column name, and a NULL in them says "not deleted". */
+/**
+ * The package reads its rows by column name, takes a NULL in them for "not deleted", and learns of a failed
+ * statement from its exception.
+ */
 final class ConnectionTest extends MariaDbTestCase
 {
     /** @return array<string, array{int, int|bool}> */
-    public static function connectionsThatRewriteRows(): array
+    public static function unusableConnections(): array
     {
         return [
             'column names in capitals'      => [PDO::ATTR_CASE, PDO::CASE_UPPER],
             'a NULL read as an empty text'  => [PDO::ATTR_ORACLE_NULLS, PDO::NULL_TO_STRING],
             'column names with their table' => [PDO::ATTR_FETCH_TABLE_NAMES, true],
+            'errors kept silent'            => [PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT],
+            'errors only warned of'         => [PDO::ATTR_ERRMODE, PDO::ERRMODE_WARNING],
         ];
     }
 
-    #[DataProvider('connectionsThatRewriteRows')]
-    public function testAConnectionThatRewritesRowsIsRefused(int $attribute, int|bool $value): void
+    #[DataProvider('unusableConnections')]
+    public function testAConnectionThePackageCannotUseIsRefused(int $attribute, int|bool $value): void
     {
         $rate = $this->rate($this->provider('ECB'), 'USD', 'EGP', '48');
         $pdo  = $this->newConnection([$attribute => $value]);

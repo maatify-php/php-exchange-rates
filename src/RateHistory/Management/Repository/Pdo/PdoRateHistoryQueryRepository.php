@@ -14,7 +14,7 @@ use Maatify\PhpPersistence\Pagination\Config\PaginationConfig;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 use Maatify\PhpPersistence\Pagination\Enum\SortDirectionEnum;
 use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
-use Maatify\ExchangeRates\Repository\Pdo\RowShape;
+use Maatify\ExchangeRates\Repository\Pdo\UsableConnection;
 use PDO;
 
 final class PdoRateHistoryQueryRepository implements RateHistoryQueryRepositoryInterface
@@ -23,7 +23,7 @@ final class PdoRateHistoryQueryRepository implements RateHistoryQueryRepositoryI
 
     public function __construct(private readonly PDO $pdo)
     {
-        RowShape::assertKept($pdo);
+        UsableConnection::assert($pdo);
         $this->pages = new PageReader($pdo, new PaginationConfig(
             new SortWhitelist(['moment' => 'h.recorded_at', 'id' => 'h.id']),
             'moment',
