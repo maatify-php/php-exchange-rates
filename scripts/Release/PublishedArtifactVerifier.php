@@ -79,7 +79,10 @@ final class PublishedArtifactVerifier
             'dist'               => null,
             'source'             => null,
             'installPath'        => null,
+            'tag'                => null,
             'files'              => [],
+
+            'ignoredPlatformRequirements' => null,
         ];
 
         $cause    = 'undetermined';
@@ -116,7 +119,7 @@ final class PublishedArtifactVerifier
     {
         $version = is_string($this->result['version'] ?? null) ? $this->result['version'] : '(unknown version)';
         $lines   = ['Published Artifact Verification of ' . PackageContract::NAME . ' ' . $version];
-        foreach (['composer', 'channel', 'installationSource', 'dist', 'source', 'installPath'] as $field) {
+        foreach (['composer', 'channel', 'tag', 'installationSource', 'dist', 'source', 'installPath'] as $field) {
             $value = $this->result[$field] ?? null;
             if ($value !== null) {
                 $lines[] = sprintf('  %s: %s', $field, is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_SLASHES));
@@ -212,6 +215,7 @@ final class PublishedArtifactVerifier
         }
         $commit = $refs[$tag . '^{}'] ?? $refs[$tag] ?? null;
 
+        $this->result['tag'] = ['repository' => $source, 'from' => $this->source === null ? 'evidence' : '--source', 'ref' => $tag, 'commit' => $commit];
         if ($commit === null) {
             $this->failures[] = "{$source} has no tag v{$target}";
         } elseif ($commit !== $sha) {
@@ -252,7 +256,11 @@ final class PublishedArtifactVerifier
             $composer                 = fn(string ...$arguments): array => Shell::run([...$this->composer, ...array_values($arguments)], $project, $environment);
             $this->result['composer'] = trim((string) strtok($composer('--version', '--no-ansi')[1], "\n"));
 
-            [$status, $output, $errors] = $composer('update', '--prefer-dist', '--no-progress', '--no-plugins', '--no-scripts', '--no-audit', '--no-ansi');
+            // What is distributed is checked, and nothing of it runs, so the extensions of this machine do not
+            // decide whether the version installs.
+            $this->result['ignoredPlatformRequirements'] = 'ext-*';
+
+            [$status, $output, $errors] = $composer('update', '--prefer-dist', '--ignore-platform-req=ext-*', '--no-progress', '--no-plugins', '--no-scripts', '--no-audit', '--no-ansi');
             file_put_contents($this->output . '/composer.log', $errors . $output);
             // The configuration that was in force for the installation, as Composer reads it in the project.
             $configuration = $composer('config', '--list', '--no-ansi')[1];

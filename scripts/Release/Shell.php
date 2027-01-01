@@ -59,7 +59,9 @@ final class Shell
 
     /**
      * The environment of this process without the settings of Composer and Git, which could change what is
-     * resolved or read, and with $settings added. COMPOSER_AUTH is kept, as it only holds credentials.
+     * resolved or read, and with $settings added. COMPOSER_AUTH is kept, as it only holds credentials. Git reads
+     * no configuration and no attributes of the user or the system: an attribute could leave a file out of an
+     * archive or change its bytes.
      *
      * @param array<string, string> $settings
      *
@@ -77,6 +79,11 @@ final class Shell
             'COMPOSER_NO_INTERACTION' => '1',
             'GIT_CONFIG_GLOBAL'       => '/dev/null',
             'GIT_CONFIG_NOSYSTEM'     => '1',
+            'GIT_ATTR_NOSYSTEM'       => '1',
+            // Without this, Git reads the attributes file below XDG_CONFIG_HOME or ~/.config.
+            'GIT_CONFIG_COUNT'        => '1',
+            'GIT_CONFIG_KEY_0'        => 'core.attributesFile',
+            'GIT_CONFIG_VALUE_0'      => '/dev/null',
             'GIT_NO_REPLACE_OBJECTS'  => '1',
         ] + $inherited;
     }

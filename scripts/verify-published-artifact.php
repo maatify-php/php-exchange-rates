@@ -44,7 +44,7 @@ try {
     );
     echo $verifier->report();
     exit($result['result'] === 'PASS' ? 0 : 1);
-} catch (\RuntimeException $error) {
+} catch (\RuntimeException|\JsonException $error) {
     fwrite(STDERR, 'Cannot verify: ' . $error->getMessage() . PHP_EOL);
     exit(2);
 }

@@ -10,24 +10,34 @@ namespace Maatify\ExchangeRates\Scripts\Release;
  */
 final class MarkdownDocument
 {
+    /** A fence may stand in a quote, and in a list item at any depth or beside its marker. */
+    private const string OPENING = '/\A(?<quote>(?:[ \t]*>)*)[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?<fence>`{3,}(?=[^`]*\z)|~{3,})/';
+
     /** @var list<array{string, bool}> each line without its comments, and whether it is fenced code */
     private array $lines = [];
 
     public function __construct(string $text)
     {
         $fence   = null;
+        $quoted  = false;
         $comment = false;
-        foreach (preg_split('/\R/', $text) ?: [] as $line) {
+        // Not \R: without UTF-8 mode it takes the byte 0x85, which many characters hold, for a line break.
+        foreach (preg_split('/\r\n|\r|\n/', $text) ?: [] as $line) {
+            if ($fence !== null && $quoted && preg_match('/\A[ \t]*>/', $line) !== 1) {
+                $fence = null; // the quote has ended, and its fence with it
+            }
             if ($fence !== null) {
                 $this->lines[] = [$line, true];
-                if (preg_match('/\A {0,3}' . $fence[0] . '{' . strlen($fence) . ',}[ \t]*\z/', $line) === 1) {
+                $prefix        = $quoted ? '(?:[ \t]*>)+[ \t]*' : '[ \t]*';
+                if (preg_match('/\A' . $prefix . $fence[0] . '{' . strlen($fence) . ',}[ \t]*\z/', $line) === 1) {
                     $fence = null;
                 }
                 continue;
             }
             [$line, $comment] = self::withoutComments($line, $comment);
-            if (preg_match('/\A {0,3}(`{3,}(?=[^`]*\z)|~{3,})/', $line, $opening) === 1) {
-                $fence = $opening[1];
+            if (preg_match(self::OPENING, $line, $opening) === 1) {
+                $fence  = $opening['fence'];
+                $quoted = $opening['quote'] !== '';
             }
             $this->lines[] = [$line, $fence !== null];
         }
@@ -110,6 +120,35 @@ final class MarkdownDocument
         }
 
         return $links;
+    }
+
+    /**
+     * The links are looked up by name, not on a disk: a file system that ignores letter case would accept one that
+     * is broken for a consumer.
+     *
+     * @param list<string> $files the files that are there, by their path from the root of the package
+     *
+     * @return list<string> the local links of this document, which is at $path, that lead to none of those files
+     *                      and to no directory of one
+     */
+    public function brokenLinks(string $path, array $files): array
+    {
+        $present = ['' => true];
+        foreach ($files as $file) {
+            for ($name = $file; $name !== '.'; $name = dirname($name)) {
+                $present[$name] = true;
+            }
+        }
+
+        $broken = [];
+        foreach ($this->localLinks() as $link) {
+            $target = self::resolve(dirname($path), $link);
+            if ($target === null || ! isset($present[$target])) {
+                $broken[] = $link;
+            }
+        }
+
+        return $broken;
     }
 
     /** @return string|null the target of $link from the root of the package, or null when it leaves the package */

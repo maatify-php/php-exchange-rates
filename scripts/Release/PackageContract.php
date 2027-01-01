@@ -40,9 +40,22 @@ final class PackageContract
 
     private function __construct() {}
 
+    /** Directories of agents, dependencies, editors and caches. */
+    private const array PROHIBITED_DIRECTORIES = [
+        '.agents', '.claude', '.cursor', '.git', '.idea', '.vscode', '.fleet', '.vs', '.phpunit.cache', 'vendor',
+        'node_modules',
+    ];
+
     /**
-     * Whether a distribution must not hold the file at $path: governance, dependencies, the lock file, local
-     * settings of a machine or an editor, caches, or files that usually hold secrets.
+     * Instructions of agents, the lock file, credentials and keys, and files a machine, an editor, a tool or a
+     * merge leaves behind.
+     */
+    private const string PROHIBITED_NAME = '/\A(?:AGENTS\.md|CLAUDE\.md|GEMINI\.md|copilot-instructions\.md|\.cursorrules|\.windsurfrules'
+        . '|composer\.lock|auth\.json|\.netrc|\.npmrc|\.env(?:\.(?!example\z|dist\z).*)?|id_(?:rsa|dsa|ecdsa|ed25519)'
+        . '|.*\.(?:pem|key|p12|pfx|iml|orig|rej|swp|bak)|.*~|\.DS_Store|Thumbs\.db|\.php-cs-fixer\.cache|\.phpunit\.result\.cache)\z/';
+
+    /**
+     * Whether a distribution must not hold the file at $path (Composer Package Standard §26).
      */
     public static function isProhibited(string $path): bool
     {
@@ -53,10 +66,9 @@ final class PackageContract
         }
 
         $segments = explode('/', $path);
-        $name     = $segments[count($segments) - 1];
 
-        return array_intersect($segments, ['.agents', '.claude', '.git', '.idea', '.vscode', '.phpunit.cache', 'vendor', 'node_modules']) !== []
-            || preg_match('/\A(?:AGENTS\.md|CLAUDE\.md|composer\.lock|auth\.json|\.DS_Store|\.php-cs-fixer\.cache|\.env(?:\.(?!example\z|dist\z).*)?|id_(?:rsa|ed25519)|.*\.(?:pem|key|p12))\z/', $name) === 1;
+        return array_intersect($segments, self::PROHIBITED_DIRECTORIES) !== []
+            || preg_match(self::PROHIBITED_NAME, $segments[count($segments) - 1]) === 1;
     }
 
     /**

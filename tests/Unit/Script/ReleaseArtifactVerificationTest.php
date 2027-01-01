@@ -54,6 +54,7 @@ final class ReleaseArtifactVerificationTest extends TestCase
         self::assertSame($target, $evidence['target']);
         self::assertSame($sha, $evidence['sha']);
         self::assertSame('v' . $target, $evidence['tag']);
+        self::assertSame('https://github.com/example/fixture', $evidence['sourceRepository']);
         self::assertSame('PASS', $evidence['mechanical']);
         self::assertSame('PENDING', $evidence['semantic']);
 
@@ -101,6 +102,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 static fn(ReleaseFixture $f) => $f->replace('composer.json', '"type": "library",', '"type": "project",'),
                 'RP-MANIFEST', 'type "library"',
             ],
+            'a manifest without its source repository' => [
+                static fn(ReleaseFixture $f) => $f->replace('composer.json', '"support": {', '"extra": {'),
+                'RP-MANIFEST', 'support.source',
+            ],
             'a branch as a requirement' => [
                 static fn(ReleaseFixture $f) => $f->replace('composer.json', '"php": "^8.4"', '"php": "^8.4", "acme/other": "dev-main"'),
                 'RP-MANIFEST', 'acme/other',
@@ -128,6 +133,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 },
                 'RP-FILES', 'git-archive lacks DEPRECATIONS.md',
             ],
+            'a deprecation registry nothing links to' => [
+                static fn(ReleaseFixture $f) => $f->write('DEPRECATIONS.md', "# Deprecations\n"),
+                'RP-FILES', 'links to DEPRECATIONS.md',
+            ],
             'a link to a file that is left out' => [
                 static fn(ReleaseFixture $f) => $f->append('README.md', "[Decisions](docs/decisions/DECISIONS_INDEX.md)\n"),
                 'RP-FILES', 'README.md links to docs/decisions/DECISIONS_INDEX.md',
@@ -152,6 +161,14 @@ final class ReleaseArtifactVerificationTest extends TestCase
                 static fn(ReleaseFixture $f) => $f->write('examples/key.txt', '-----BEGIN ' . "PRIVATE KEY-----\n"),
                 'RP-DIST', 'examples/key.txt',
             ],
+            'a PGP private key' => [
+                static fn(ReleaseFixture $f) => $f->write('examples/signing.txt', '-----BEGIN PGP ' . "PRIVATE KEY BLOCK-----\n"),
+                'RP-DIST', 'private key in examples/signing.txt',
+            ],
+            'a PuTTY private key' => [
+                static fn(ReleaseFixture $f) => $f->write('examples/putty.txt', 'PuTTY-User-Key-' . "File-3: ssh-ed25519\n"),
+                'RP-DIST', 'private key in examples/putty.txt',
+            ],
             'a link' => [
                 static function (ReleaseFixture $f): void {
                     symlink('01-first.php', $f->path('examples/latest.php'));
@@ -175,6 +192,18 @@ final class ReleaseArtifactVerificationTest extends TestCase
             ],
             'the target only in a code block of the README' => [
                 static fn(ReleaseFixture $f) => $f->write('README.md', "# Exchange Rates\n\n```bash\ncomposer require " . ReleaseFixture::PACKAGE . ":{$f->target}\n```\n"),
+                'RP-ID-TARGET', 'outside code blocks',
+            ],
+            'the target only in a fence of a list item' => [
+                static fn(ReleaseFixture $f) => $f->write('README.md', "# Exchange Rates\n\n- Install:\n\n    ```bash\n    composer require " . ReleaseFixture::PACKAGE . ":{$f->target}\n    ```\n"),
+                'RP-ID-TARGET', 'outside code blocks',
+            ],
+            'the target only in a fence beside a list marker' => [
+                static fn(ReleaseFixture $f) => $f->write('README.md', "# Exchange Rates\n\n- ```bash\n  composer require " . ReleaseFixture::PACKAGE . ":{$f->target}\n  ```\n"),
+                'RP-ID-TARGET', 'outside code blocks',
+            ],
+            'the target only in a quoted fence' => [
+                static fn(ReleaseFixture $f) => $f->write('README.md', "# Exchange Rates\n\n> ```bash\n> composer require " . ReleaseFixture::PACKAGE . ":{$f->target}\n> ```\n"),
                 'RP-ID-TARGET', 'outside code blocks',
             ],
             'an install command without the target' => [
@@ -216,6 +245,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
             ],
             'security with the target only in an example' => [
                 static fn(ReleaseFixture $f) => $f->write('SECURITY.md', "No version is published yet.\n\n```text\n{$f->target}\n```\n"),
+                'RP-SEC-LIFECYCLE', 'SECURITY.md does not name',
+            ],
+            'security of a release candidate that names only a line' => [
+                static fn(ReleaseFixture $f) => $f->write('SECURITY.md', "The actively supported release line is `1.x`.\n"),
                 'RP-SEC-LIFECYCLE', 'SECURITY.md does not name',
             ],
             'security without the target' => [
@@ -332,6 +365,105 @@ final class ReleaseArtifactVerificationTest extends TestCase
         }
     }
 
+    /** Library Presentation Standard §14.5: a patch or minor release in a supported line needs no policy change. */
+    public function testAStableReleaseWhoseSecurityPolicyNamesItsLinePasses(): void
+    {
+        $this->fixture = new ReleaseFixture('1.0.1');
+        $this->fixture->write('SECURITY.md', "The actively supported release line is `1.x`.\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        self::assertSame(0, $exit, $output);
+    }
+
+    public function testAStableReleaseWhoseSecurityPolicyNamesAnotherLineFails(): void
+    {
+        $this->fixture = new ReleaseFixture('1.0.1');
+        $this->fixture->write('SECURITY.md', "The actively supported release line is `2.x`.\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        self::assertSame(1, $exit, $output);
+        self::assertStringContainsString('SECURITY.md does not name 1.0.1', $output);
+    }
+
+    /** The byte 0x85, which is a line break in Latin-1, is inside many characters of UTF-8. */
+    public function testCharactersThatHoldTheByteOfALineBreakStayWhole(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $this->fixture->append('SECURITY.md', "\n| 1.x | \u{2705} supported \u{645} |\n");
+        $this->fixture->append('CHANGELOG.md', "\n## Notes \u{2705}\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        self::assertSame(0, $exit, $output);
+        self::assertContains("SECURITY.md: | 1.x | \u{2705} supported \u{645} |", $this->facts('RP-SEC-LIFECYCLE'));
+        self::assertContains("CHANGELOG.md has the section ## Notes \u{2705}", $this->facts('RP-CL-SEMANTIC'));
+    }
+
+    public function testADocumentThatIsNotUtf8CannotBeVerified(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $this->fixture->append('SECURITY.md', "\nSupport: caf\xE9\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        self::assertSame(2, $exit, $output);
+        self::assertStringContainsString('Cannot verify', $output);
+        self::assertFileDoesNotExist($this->outputPath('evidence.json'));
+    }
+
+    public function testGitAttributesOfTheCallerDoNotShapeTheArchive(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $sha           = $this->fixture->commit();
+        mkdir($this->fixture->root . '/config/git', 0o700, true);
+        file_put_contents($this->fixture->root . '/config/git/attributes', "tests export-ignore\n");
+
+        [$exit, $output] = $this->fixture->script(
+            'verify-release-artifact.php',
+            [$this->fixture->target, $sha, '--repository=' . $this->fixture->repository, '--output=' . $this->fixture->root . '/out'],
+            ['XDG_CONFIG_HOME' => $this->fixture->root . '/config'],
+        );
+
+        self::assertSame(0, $exit, $output);
+        $archive = $this->section($this->section($this->evidence(), 'archives'), 'git-archive');
+        self::assertArrayHasKey('tests/RateTest.php', $this->section($archive, 'files'));
+    }
+
+    public function testADeprecationRegistryThatTheReadmeLinksToPasses(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $this->fixture->write('DEPRECATIONS.md', "# Deprecations\n");
+        $this->fixture->append('README.md', "\n[Deprecations](DEPRECATIONS.md)\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        self::assertSame(0, $exit, $output);
+    }
+
+    public function testTheEvidenceNotesWhatTheLeadHasToRead(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $this->fixture->append('README.md', "\nVersion {$this->fixture->target} is published and supported, as 0.9.0 was.\n");
+        $this->fixture->append('CHANGELOG.md', "\n## [0.9.0] - 2026-01-01\n\n[0.9.0]: https://example.invalid/0.9.0\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        // A false claim is for the review to find: the command reports the obligation as pending, never as passed.
+        self::assertSame(0, $exit, $output);
+        $claim = $this->section($this->section($this->evidence(), 'obligations'), 'RP-NO-FALSE-PUB');
+        self::assertNull($claim['mechanical']);
+        self::assertSame('PENDING', $claim['semantic']);
+        self::assertContains('README.md also names 0.9.0', $this->facts('RP-ID-TARGET'));
+        self::assertContains('CHANGELOG.md has the section ## [0.9.0] - 2026-01-01', $this->facts('RP-CL-SEMANTIC'));
+        self::assertContains('CHANGELOG.md links [0.9.0]: https://example.invalid/0.9.0', $this->facts('RP-CL-SEMANTIC'));
+        self::assertContains(
+            "SECURITY.md: Status: {$this->fixture->target} is a release target. Stable support starts after publication.",
+            $this->facts('RP-SEC-LIFECYCLE'),
+        );
+    }
+
     public function testAHeadingInAnExampleAndACommentIsNotASection(): void
     {
         $this->fixture = new ReleaseFixture();
@@ -412,6 +544,12 @@ final class ReleaseArtifactVerificationTest extends TestCase
             '--output=' . $this->fixture->root . '/out',
             ...array_values($options),
         ]);
+    }
+
+    /** @return array<mixed> */
+    private function facts(string $obligation): array
+    {
+        return $this->section($this->section($this->section($this->evidence(), 'obligations'), $obligation), 'facts');
     }
 
     private function outputPath(string $file): string

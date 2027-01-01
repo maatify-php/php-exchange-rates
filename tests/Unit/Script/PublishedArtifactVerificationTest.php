@@ -139,6 +139,11 @@ final class PublishedArtifactVerificationTest extends TestCase
         self::assertSame($this->sha, $this->section($result, 'dist')['reference']);
         self::assertSame($this->sha, $this->section($result, 'source')['reference']);
         self::assertSame('work-record-1', $result['acceptance']);
+        self::assertSame(
+            ['repository' => 'file://' . $this->fixture->repository, 'from' => '--source', 'ref' => 'refs/tags/v' . $target, 'commit' => $this->sha],
+            $this->section($result, 'tag'),
+        );
+        self::assertStringContainsString('refs/tags/v' . $target, $output);
         self::assertArrayHasKey('src/Rate.php', $this->section($result, 'files'));
         self::assertIsString($result['installPath']);
         self::assertFileExists($this->fixture->root . '/published/installed.json');
@@ -150,6 +155,82 @@ final class PublishedArtifactVerificationTest extends TestCase
             [['type' => 'composer', 'url' => $this->options()['channel']], ['packagist.org' => false]],
             $this->section($project, 'repositories'),
         );
+    }
+
+    public function testTheSourceRepositoryOfTheEvidenceIsReadWithoutAnOption(): void
+    {
+        $this->publish();
+        $source  = 'file://' . $this->fixture->repository;
+        $options = $this->changedEvidence('"sourceRepository": "https://github.com/example/fixture"', '"sourceRepository": "' . $source . '"');
+        unset($options['source']);
+
+        [$exit, $output] = $this->verify($options);
+
+        self::assertSame(0, $exit, $output);
+        $tag = $this->section($this->published(), 'tag');
+        self::assertSame($source, $tag['repository']);
+        self::assertSame('evidence', $tag['from']);
+    }
+
+    /** CI Workflow Standard §2.6: without a reference, the installed content is what ties it to the commit. */
+    public function testAChannelThatExposesNoReferencePassesOnTheContent(): void
+    {
+        $this->publish();
+        $this->fixture->channel($this->sha, change: static function (array $entry): array {
+            self::assertIsArray($entry['dist']);
+            unset($entry['source'], $entry['dist']['reference']);
+
+            return $entry;
+        });
+
+        [$exit, $output] = $this->verify($this->options());
+
+        self::assertSame(0, $exit, $output);
+        self::assertNull($this->published()['source']);
+    }
+
+    public function testAnExtensionTheVerifyingMachineLacksDoesNotDecideThePublication(): void
+    {
+        $this->publish();
+        $this->fixture->channel($this->sha, change: static function (array $entry): array {
+            $entry['require'] = ['php' => '^8.4', 'ext-exchange_rates_none' => '*'];
+
+            return $entry;
+        });
+
+        [$exit, $output] = $this->verify($this->options());
+
+        self::assertSame(0, $exit, $output);
+        self::assertSame('ext-*', $this->published()['ignoredPlatformRequirements']);
+    }
+
+    public function testTheInstallationHasItsOwnHomeAndCache(): void
+    {
+        $this->publish();
+        $log      = $this->fixture->root . '/directories.log';
+        $composer = $this->standIn(sprintf(
+            'file_put_contents(%s, json_encode([getenv("COMPOSER_HOME"), getenv("COMPOSER_CACHE_DIR")]) . "\n", FILE_APPEND);',
+            var_export($log, true),
+        ));
+
+        [$exit, $output] = $this->verify(['composer' => $composer] + $this->options(), [
+            'COMPOSER_HOME'      => $this->fixture->root . '/home',
+            'COMPOSER_CACHE_DIR' => $this->fixture->root . '/cache',
+        ]);
+
+        self::assertSame(0, $exit, $output);
+        $lines = file($log, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($lines);
+        self::assertNotEmpty($lines);
+        foreach ($lines as $line) {
+            $directories = json_decode($line, true);
+            self::assertIsArray($directories);
+            self::assertCount(2, $directories);
+            foreach ($directories as $directory) {
+                self::assertIsString($directory);
+                self::assertStringStartsWith(sys_get_temp_dir() . '/exchange-rates-verify-', $directory);
+            }
+        }
     }
 
     public function testAnAnnotatedTagAndAnotherSpellingOfTheSourcePass(): void
@@ -389,6 +470,16 @@ final class PublishedArtifactVerificationTest extends TestCase
     /** A stand-in for Composer: runs the real one, then changes what it recorded in installed.json. */
     private function composerThatRecords(string $search, string $replacement): string
     {
+        return $this->standIn('', sprintf(
+            '$file = "vendor/composer/installed.json"; if ($status === 0 && is_file($file)) { file_put_contents($file, str_replace(%s, %s, file_get_contents($file))); }',
+            var_export($search, true),
+            var_export($replacement, true),
+        ));
+    }
+
+    /** A script that runs the real Composer, with PHP code before and after it. */
+    private function standIn(string $before, string $after = ''): string
+    {
         $stand = $this->fixture->root . '/composer.php';
         $real  = getenv('COMPOSER_BINARY');
         file_put_contents($stand, sprintf(
@@ -396,17 +487,15 @@ final class PublishedArtifactVerificationTest extends TestCase
                 <?php
                 $real    = %s;
                 $command = $real === null ? ['composer'] : [PHP_BINARY, $real];
+                %s
                 $process = proc_open([...$command, ...array_slice($argv, 1)], [STDIN, STDOUT, STDERR], $pipes);
                 $status  = proc_close($process);
-                $file    = 'vendor/composer/installed.json';
-                if ($status === 0 && is_file($file)) {
-                    file_put_contents($file, str_replace(%s, %s, file_get_contents($file)));
-                }
+                %s
                 exit($status);
                 PHP,
             var_export($real === false ? null : $real, true),
-            var_export($search, true),
-            var_export($replacement, true),
+            $before,
+            $after,
         ));
 
         return $stand;

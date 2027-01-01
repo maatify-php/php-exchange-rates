@@ -30,6 +30,9 @@ final class ReleaseArtifactVerifier
 
     private const array ARCHIVES = ['git-archive', 'composer-archive'];
 
+    /** The documents that have to link to the deprecation registry (Library Presentation Standard §8.4). */
+    private const array DOCUMENTATION = ['README.md', 'EXCHANGE_RATES_PACKAGE_REFERENCE.md'];
+
     /** @var array<string, list<string>> what failed, by obligation */
     private array $failures = [];
 
@@ -226,7 +229,7 @@ final class ReleaseArtifactVerifier
             } elseif (sha1('blob ' . strlen($content) . "\0" . $content) !== $tree[$path]) {
                 $this->fail('RP-DIST', "{$name} changes {$path}: it is not the file of the commit");
             }
-            if (preg_match('/^-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/m', $content) === 1) {
+            if (preg_match('/^(?:-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|PuTTY-User-Key-File-\d)/m', $content) === 1) {
                 $this->fail('RP-DIST', "{$name} holds a private key in {$path}");
             }
         }
@@ -236,36 +239,36 @@ final class ReleaseArtifactVerifier
         foreach (PackageContract::missing($held, array_map(strval(...), array_keys($tree))) as $path) {
             $this->fail('RP-FILES', "{$name} lacks {$path}");
         }
-        $this->checkLinks($name, $directory, $held);
+        $this->checkLinks($name, $directory, $held, isset($tree[PackageContract::DEPRECATIONS]));
 
         return $hashes;
     }
 
     /**
-     * Every local link of a document the archive holds has to lead to a file or a directory of the archive.
+     * Every local link of a document the archive holds has to lead to a file or a directory of the archive. A
+     * deprecation registry has to be linked to from the documentation.
      *
      * @param list<string> $files
      */
-    private function checkLinks(string $name, string $directory, array $files): void
+    private function checkLinks(string $name, string $directory, array $files, bool $registry): void
     {
-        // Looked up by name, not on the disk: a file system that ignores letter case would accept a broken link.
-        $present = ['' => true];
-        foreach ($files as $file) {
-            for ($path = $file; $path !== '.'; $path = dirname($path)) {
-                $present[$path] = true;
-            }
-        }
+        $linked = false;
         foreach ($files as $document) {
             if (preg_match('/\.(?:md|txt)\z/', $document) !== 1) {
                 continue;
             }
             $markdown = new MarkdownDocument((string) file_get_contents("{$directory}/{$document}"));
-            foreach ($markdown->localLinks() as $link) {
-                $target = MarkdownDocument::resolve(dirname($document), $link);
-                if ($target === null || ! isset($present[$target])) {
-                    $this->fail('RP-FILES', "{$name}: {$document} links to {$link}, which it does not hold");
+            foreach ($markdown->brokenLinks($document, $files) as $link) {
+                $this->fail('RP-FILES', "{$name}: {$document} links to {$link}, which it does not hold");
+            }
+            if (in_array($document, self::DOCUMENTATION, true)) {
+                foreach ($markdown->localLinks() as $link) {
+                    $linked = $linked || MarkdownDocument::resolve('.', $link) === PackageContract::DEPRECATIONS;
                 }
             }
+        }
+        if ($registry && ! $linked) {
+            $this->fail('RP-FILES', "{$name}: neither " . implode(' nor ', self::DOCUMENTATION) . ' links to ' . PackageContract::DEPRECATIONS);
         }
     }
 
@@ -308,7 +311,12 @@ final class ReleaseArtifactVerifier
 
         $support = is_array($manifest['support'] ?? null) ? $manifest['support'] : [];
 
-        return is_string($support['source'] ?? null) ? $support['source'] : '';
+        $source  = is_string($support['source'] ?? null) ? $support['source'] : '';
+        if ($source === '') {
+            $this->fail('RP-MANIFEST', 'composer.json names no support.source, the repository whose tag is checked after publication');
+        }
+
+        return $source;
     }
 
     /**
@@ -336,9 +344,12 @@ final class ReleaseArtifactVerifier
         $this->checkInstallCommands($read('README.md')->visible(), $target);
         $this->checkChangelog($read('CHANGELOG.md'), $target);
 
+        // Library Presentation Standard §14.5: a patch or minor release in a supported line needs no change of the
+        // policy, so the line covers a stable version. A pre-release has to be labelled itself.
         $security = $read('SECURITY.md')->text();
-        if (! self::names($security, $target)) {
-            $this->fail('RP-SEC-LIFECYCLE', "SECURITY.md does not name {$target}, so it labels no lifecycle of this artifact");
+        $labels   = str_contains($target, '-') ? [$target] : [$target, strstr($target, '.', true) . '.x'];
+        if (array_filter($labels, static fn(string $label): bool => self::names($security, $label)) === []) {
+            $this->fail('RP-SEC-LIFECYCLE', 'SECURITY.md does not name ' . implode(' or its line ', $labels) . ', so it labels no lifecycle of this artifact');
         }
         foreach (explode("\n", $security) as $line) {
             if (preg_match('/support|\d+\.(?:\d+|x)\b/i', $line) === 1) {

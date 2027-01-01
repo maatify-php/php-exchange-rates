@@ -279,18 +279,18 @@ Run these from the package root after `composer install`, with a current Compose
 
 | Command | What it runs | Needs |
 |---|---|---|
-| `composer test:unit` | Input rules, serialized output, exceptions, the integration script, what a distribution archive holds, the two release verification commands, and rules of the source: no other clock, no general exception and the naming of the types | PHP, Bash, Git, Composer and tar |
+| `composer test:unit` | Input rules, serialized output, exceptions, the integration script, what a distribution archive holds, the two release verification commands, and rules of the source: no other clock, no general exception and the naming of the types | PHP, Bash, Git, Composer with zip support and tar |
 | `composer test:integration` | The services, the facades and the examples on a real MariaDB or MySQL server built from `schema/`, twice | Docker with Compose |
 | `composer test` | Both | Docker with Compose |
 | `composer test:consumer` | The Consumer Verification Harness: the package installed with Composer in a fresh project, a consumer workflow with processes that write at once, twice from nothing | Docker with Compose and network |
 | `composer analyse` | PHPStan level max on `src`, `tests`, `scripts` and `examples` | PHP only |
 | `composer format` | Applies the code style; `composer format:check` only reports | PHP only |
 | `composer check:static` | The manifest, the accepted PHP versions, syntax, whitespace, `analyse` and `format:check` | PHP and Bash |
-| `composer check:package` | `check:static` and `test:unit` | PHP, Bash, Git, Composer and tar |
+| `composer check:package` | `check:static` and `test:unit` | PHP, Bash, Git, Composer with zip support and tar |
 | `composer check:behavior` | `analyse`, `test` and `test:consumer` | Docker with Compose and network |
 | `composer lint:workflows` | Every workflow file, with a pinned actionlint | PHP, Bash and network |
 | `composer verify:release-artifact` | [Release Artifact Verification](#release-verification) of a commit for an exact version | Git, Composer and tar |
-| `composer verify:published-artifact` | [Published Artifact Verification](#release-verification) of a published version | Git, Composer and network |
+| `composer verify:published-artifact` | [Published Artifact Verification](#release-verification) of a published version | Git, Composer with zip support and network |
 
 `scripts/in-clean-copy.sh <latest|lowest> <command>` runs a command on a temporary copy of the package that resolves its own dependencies, at their latest or lowest supported versions. Before the command it runs, in this order: `composer validate --strict`, the dependency resolution, `composer check-platform-reqs`, `scripts/verify-extensions.php` and `composer audit --abandoned=fail`. The extension check is separate because Composer also accepts a polyfill for `mbstring`.
 
@@ -317,7 +317,7 @@ Two checks surround a release ([CI Workflow Standard](https://github.com/maatify
 
 #### Before the release: the artifact
 
-Check out the commit, without local changes, set `VERSION` to the exact version, then run:
+Check out the commit of `main` to be released, without local changes, and set `VERSION` to the exact version. Fetch, confirm with `git merge-base --is-ancestor HEAD origin/main` that the commit is on `main`, then run:
 
 ```bash
 composer verify:release-artifact -- "$VERSION" "$(git rev-parse HEAD)" --output="../release-$VERSION"
@@ -329,16 +329,18 @@ Every obligation of a release has a proof mode. A mechanical one is checked by t
 
 | Obligation | Proof | What the command checks |
 |---|---|---|
-| `RP-MANIFEST` | mechanical | name and type in `composer.json`, no `version`, no unreleased requirement, `composer validate --strict` |
-| `RP-FILES` | mechanical | in both archives: every required file, every file of `src/`, `schema/` and `examples/`, and the target of every local link of a shipped document |
-| `RP-DIST` | mechanical | both archives hold only files of the commit, byte for byte, and no governance, lock file, machine file or private key |
-| `RP-ID-TARGET` | mechanical and review | `README.md` names the version outside code blocks |
+| `RP-MANIFEST` | mechanical | name, type and `support.source` in `composer.json`, no `version`, no unreleased requirement, `composer validate --strict` |
+| `RP-FILES` | mechanical | in both archives: every required file, every file of `src/`, `schema/` and `examples/`, the target of every local link of a shipped document, and a link to `DEPRECATIONS.md` from the README or the Package Reference when the repository has one |
+| `RP-DIST` | mechanical | both archives hold only files of the commit, byte for byte, and no governance, agent instructions, lock file, file of a machine or an editor, or private key |
+| `RP-ID-TARGET` | mechanical and review | `README.md` names the version outside fenced code blocks |
 | `RP-INSTALL` | mechanical and review | `README.md` has a `composer require` of exactly that version |
 | `RP-CL-STRUCT` | mechanical | one section `## [version]`, without a date, first below `[Unreleased]` |
-| `RP-SEC-LIFECYCLE` | mechanical and review | `SECURITY.md` names the version outside code blocks |
-| `RP-NO-FALSE-PUB`, `RP-TIME-SCOPE`, `RP-CL-SEMANTIC` | review | reported as pending, with notes that may help |
+| `RP-SEC-LIFECYCLE` | mechanical and review | `SECURITY.md` names the version outside fenced code blocks; for a stable version its line, such as `1.x`, also counts |
+| `RP-NO-FALSE-PUB`, `RP-TIME-SCOPE`, `RP-CL-SEMANTIC` | review | reported as pending. The command lists the sections and links of the changelog for `RP-CL-SEMANTIC` |
 
-Exit code 0 means that the mechanical checks pass, not that the commit is release-qualified. The Lead reads the release documents, judges the review obligations and records the acceptance in the work record, with the version, the commit and the SHA-256 of `evidence.json` that the command prints. Exit code 1 is a failed check, 2 a verification that could not run.
+Exit code 0 means that the mechanical checks pass, not that the commit is release-qualified. The Lead reads the release documents, judges the review obligations, and checks the publication state and the supported release lines. The work record of the acceptance names the package, the version, the commit, the SHA-256 of `evidence.json` that the command prints, and the verdict on each review obligation. Exit code 1 is a failed check, 2 a verification that could not run.
+
+Keep `evidence.json` and both archives with that record. The published verification needs the exact file, and the workflow keeps its copy for 90 days only.
 
 #### After the publication: what Composer installs
 
@@ -348,7 +350,7 @@ composer verify:published-artifact -- --evidence="../release-$VERSION/evidence.j
 
 `EVIDENCE_SHA256` is the hash the acceptance records, and `ACCEPTANCE` says where that record is.
 
-In a new project with its own Composer home and cache, and without the `COMPOSER_*` settings of the caller (`COMPOSER_AUTH` aside), it installs exactly that version with `dist` preferred and no fallback to source. It passes only when the package was installed from `dist`, the `dist` and `source` references are the qualified commit, the tag `v<version>` of the source repository points to it, and the installed files are exactly the files of the qualified git archive. It writes `pav.json`, with the project's `composer.json`, `composer.lock`, `installed.json` and the Composer log.
+In a new project with its own Composer home and cache, and without the `COMPOSER_*` settings of the caller (`COMPOSER_AUTH` aside), it installs exactly that version with `dist` preferred and no fallback to source. The extensions of the machine are ignored (`--ignore-platform-req=ext-*`), as nothing of the package runs. It passes only when the package was installed from `dist`, every `dist` and `source` reference the channel exposes is the qualified commit, the tag `v<version>` of the source repository points to it, and the installed files are exactly the files of the qualified git archive. It writes `pav.json`, which records the repository and commit of the tag it read, with the project's `composer.json`, `composer.lock`, `installed.json` and the Composer log.
 
 A `NOT PASS` names a cause: `content` when the tag does not hold the qualified commit, `channel` when the tag does but the installed package differs from the qualified one, and `undetermined` otherwise. When Composer does not install the version, the publication state has to be verified again. A version without `dist` does not pass, as the package declares no source-only delivery.
 

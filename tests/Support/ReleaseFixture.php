@@ -131,8 +131,8 @@ final class ReleaseFixture
     public function git(string ...$arguments): string
     {
         [$status, $output] = $this->run(
-            ['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...array_values($arguments)],
-            ['GIT_CONFIG_GLOBAL' => '/dev/null', 'GIT_CONFIG_NOSYSTEM' => '1'],
+            ['git', '-c', 'core.attributesFile=/dev/null', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...array_values($arguments)],
+            ['GIT_CONFIG_GLOBAL' => '/dev/null', 'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_ATTR_NOSYSTEM' => '1'],
         );
         if ($status !== 0) {
             throw new \RuntimeException('git failed: ' . $output);
