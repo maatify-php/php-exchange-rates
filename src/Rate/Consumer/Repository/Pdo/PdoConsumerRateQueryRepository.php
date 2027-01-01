@@ -9,6 +9,7 @@ use Maatify\ExchangeRates\Rate\Consumer\Repository\ConsumerRateQueryRepositoryIn
 use Maatify\ExchangeRates\Rate\Consumer\DTO\ConsumerRateCollectionDTO;
 use Maatify\ExchangeRates\Rate\Consumer\DTO\ConsumerRateDTO;
 use PDO;
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 
 /**
  * Rate queries for consumers.
@@ -46,6 +47,8 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
      * one of those is returned as not usable: it or its provider is disabled. Null when there is no such rate.
      *
      * @return array{rate: numeric-string, isUsable: bool}|null
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a code is not a currency code
      */
     public function findPairRate(string $baseCurrencyCode, string $targetCurrencyCode, ?int $providerId): ?array
     {
@@ -90,6 +93,8 @@ final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositor
      * in the same order as the current rate.
      *
      * @return numeric-string|null
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a code is not a currency code or the moment is not one
      */
     public function findRateAt(string $baseCurrencyCode, string $targetCurrencyCode, string $moment, ?int $providerId): ?string
     {

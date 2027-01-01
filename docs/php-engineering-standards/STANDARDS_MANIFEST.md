@@ -85,7 +85,7 @@ These are the final Stage 2 applicable standards for the two activations at `/`.
 
 ## Resolution Summary
 
-Stage 1 resolves the two active Profiles at the pinned Adoption Commit. Neither extends another. `composer-package` contributes 11 candidates and `repository-governance` contributes 5. Documentation Lifecycle and Public Contract Evolution are shared, which gives 14 unique candidates. Stage 2 finds 13 applicable.
+Stage 1 resolves the two active Profiles at the pinned Adoption Commit. Neither extends another. `composer-package` contributes 10 candidates and `repository-governance` contributes 5. Documentation Lifecycle and Public Contract Evolution are shared, which gives 13 unique candidates. Stage 2 finds 12 applicable.
 
 - **Excluded:** `std-external-provider-verification`. The package stores rates supplied by its caller. It implements no provider endpoint, authentication, request mapping or webhook, so it is not a Provider Contract Owner under §1 of that standard.
 - **Artifact role:** the package is a library offered for reuse. It is not a Base Module under [Package Building §3](standards/packages/PACKAGE_BUILDING_STANDARD.md), so no `base-module` Profile is activated.

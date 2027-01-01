@@ -223,13 +223,15 @@ The `list()` methods of the three query services take a search text and column f
 - A filter that is absent, `null` or a blank string is not applied. Keys that a list does not name are not read.
 - A value a filter cannot use is refused with `ExchangeRatesInvalidArgumentException`, so a list never answers a filter other than the one it was given. Each list names the values of its filters below.
 - The search finds its text, without the spaces around it, anywhere in the columns it covers. Every character stands for itself, `%` and `_` included. A blank search is not applied.
+- Text filters and the search compare as the columns do (`utf8mb4_unicode_ci`), so case and accents do not count.
+- The PDO repositories check the filters. A query repository of your own must check them too.
 
 | Kind of filter | Accepted |
 |---|---|
 | Id | A positive integer, or its digits without a sign or a leading zero |
 | Flag | `0`, `1`, `'0'`, `'1'`, `false` or `true` |
 | Text | A string or an integer |
-| Moment | A real date and time as `Y-m-d H:i:s` |
+| Moment | A real date and time as `Y-m-d H:i:s`; spaces around it are dropped |
 
 ### Financial precision
 - All rate values are `DECIMAL(24,10)` in MySQL
@@ -306,7 +308,7 @@ Three kinds of exception leave the package ([ER-DEC-003](https://github.com/maat
 - **Those of `maatify/php-persistence`**, unchanged, from the transactions, the ordering and the pages it runs. They implement `PhpPersistenceExceptionInterface` and are `MaatifyException` too. They mean that the database or the connection did not do what the package asked, for example `PaginationExecutionException` when a count cannot be read, so they are not answers to a wrong input.
 - **`PDOException`**, unchanged, for a database failure it does not expect, such as a lost connection.
 
-Input that a column cannot hold is refused before it reaches the database.
+A value to be stored that a column cannot hold is refused before it reaches the database, and so is a currency code, a moment, an id filter or a flag that a read cannot use. A provider code, a name and a search text to look up are only compared with what is stored, so one that nothing matches finds nothing.
 
 ### Answering from the type
 
@@ -429,8 +431,8 @@ Every method of the two command repositories is one complete write and throws `E
 | Method | Returns | Notes |
 |---|---|---|
 | `findById(int $id)` | `?ProviderDTO` | **Includes soft-deleted rows.** Returns `null` only when id does not exist. Caller must check `$dto->deletedAt`. |
-| `findByCode(string $code)` | `?ProviderDTO` | Excludes soft-deleted |
-| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array` | See [Pages](#pages) |
+| `findByCode(string $code)` | `?ProviderDTO` | Excludes soft-deleted. The code is compared as given, as the column compares it |
+| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array` | See [Pages](#pages). Throws `ExchangeRatesInvalidArgumentException` for a filter it cannot use |
 
 ### DTOs
 
@@ -480,14 +482,14 @@ public function __construct(
 | Method | Throws | Notes |
 |---|---|---|
 | `getById(int $id): ProviderDTO` | `ExchangeRatesNotFoundException` | |
-| `getByCode(string $code): ProviderDTO` | `ExchangeRatesNotFoundException` | |
-| `list(...): array` | — | |
+| `getByCode(string $code): ProviderDTO` | `ExchangeRatesNotFoundException` | The code is compared as given, as the column compares it |
+| `list(int $page, int $perPage, ?string $globalSearch = null, array $columnFilters = []): array` | `ExchangeRatesInvalidArgumentException` | For a filter that cannot be used; see [Filters and search](#filters-and-search) |
 
 ### Column filters for `list()`
 
 | Key | Type | Behaviour |
 |---|---|---|
-| `name` | Text | The whole name |
+| `name` | Text | The whole name, not trimmed |
 | `code` | Text | The whole code; trimmed and made uppercase |
 | `is_active` | Flag | Filter by status |
 | `deleted` | Flag | `1` = show only deleted; `0` = exclude deleted (default) |
@@ -538,8 +540,8 @@ new UpdateRateCommand(
 #### `RateQueryRepositoryInterface`
 | Method | Returns | Notes |
 |---|---|---|
-| `findById(int $id)` | `?RateDTO` | JOINs provider name/code |
-| `list(...)` | `array` | See [Pages](#pages) |
+| `findById(int $id)` | `?RateDTO` | JOINs provider name/code. **Includes soft-deleted rows** |
+| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array` | See [Pages](#pages). Throws `ExchangeRatesInvalidArgumentException` for a filter it cannot use |
 
 ### DTOs
 
@@ -585,6 +587,12 @@ $dto->displayOrder        // int
 | `softDelete(int $id): void` | `ExchangeRatesNotFoundException` | |
 | `restore(int $id): void` | `ExchangeRatesNotFoundException` `ExchangeRatesConflictException` | See [Restore](#restore) |
 
+#### `RateQueryService`
+| Method | Throws | Notes |
+|---|---|---|
+| `getById(int $id): RateDTO` | `ExchangeRatesNotFoundException` | Includes soft-deleted rows, with the name and code of the provider |
+| `list(int $page, int $perPage, ?string $globalSearch = null, array $columnFilters = []): array` | `ExchangeRatesInvalidArgumentException` | `RateListItemDTO` rows; see [Pages](#pages) and the filters below |
+
 ### Column filters for `list()`
 
 | Key | Type | Behaviour |
@@ -607,9 +615,9 @@ Read-only. Written automatically by `PdoRateCommandRepository`.
 | Method | Throws | Notes |
 |---|---|---|
 | `listByRateId(int $rateId, int $page = 1, int $perPage = 20): array` | — | Ordered by `recorded_at DESC`, then `id DESC`. See [Pages](#pages) |
-| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters): array` | — | The whole history, at most 100 rows a page. Same order |
-| `listByPair(string, string, int, int, ?int): array` | — | All providers unless scoped. Same order |
-| `findRateAt(string, string, string, ?int): ?string` | `ExchangeRatesInvalidArgumentException` | Validates the moment; see [Accepted input](#accepted-input). Of two values of one second, the one written last |
+| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters): array` | `ExchangeRatesInvalidArgumentException` | The whole history, at most 100 rows a page. Same order. Throws for a filter that cannot be used |
+| `listByPair(string, string, int, int, ?int): array` | `ExchangeRatesInvalidArgumentException` | All providers unless scoped. Same order. Throws when a code is not a currency code |
+| `findRateAt(string, string, string, ?int): ?string` | `ExchangeRatesInvalidArgumentException` | Validates the codes and the moment; see [Accepted input](#accepted-input). Of two values of one second, the one written last |
 
 ### Column filters for `list()`
 
@@ -622,6 +630,17 @@ Read-only. Written automatically by `PdoRateCommandRepository`.
 | `recorded_from`, `recorded_to` | Moment | `recorded_at` from, and up to, this moment; both included |
 
 The search covers `base_currency_code` and `target_currency_code`. See [Filters and search](#filters-and-search).
+
+### `RateHistoryQueryRepositoryInterface`
+
+`PdoRateHistoryQueryRepository` implements it. The service checks only the moment of `findRateAt()`, so an implementation of your own checks what else it takes.
+
+| Method | Returns |
+|---|---|
+| `listByRateId(int $rateId, int $page, int $perPage)` | `array`; see [Pages](#pages) |
+| `list(int $page, int $perPage, ?string $globalSearch, array $columnFilters)` | `array`; see [Pages](#pages) |
+| `listByPair(string $base, string $target, int $page, int $perPage, ?int $providerId)` | `array`; see [Pages](#pages) |
+| `findRateAt(string $base, string $target, string $atDatetime, ?int $providerId)` | The value at or before the moment, or `null` |
 
 ### `RateHistoryWriter`
 `Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\RateHistoryWriter`
@@ -661,6 +680,7 @@ $rate = $service->currentRate(
     providerId:         null,  // null = first active provider by p.display_order ASC
 );
 // Returns: '48.7500000000' or null
+// Throws: ExchangeRatesInvalidArgumentException — if a code is not a currency code
 ```
 
 #### `convert()`
@@ -673,7 +693,7 @@ $egp = $service->convert(
     scale:              2,
 );
 // Returns: '4875.00' or null
-// Throws: ExchangeRatesInvalidArgumentException — if the amount or the scale is invalid
+// Throws: ExchangeRatesInvalidArgumentException — if the amount, the scale or a currency code is invalid
 ```
 
 Uses `bcmul($amount, $rate, $scale)` — never float multiplication. The product is cut at the scale; `ExchangeRates::convert()` rounds instead.
@@ -684,6 +704,8 @@ Uses `bcmul($amount, $rate, $scale)` — never float multiplication. The product
 |---|---|
 | `findCurrentRate(string $base, string $target, ?int $providerId)` | The rate as a numeric string, or `null` |
 | `listActiveForBase(string $base, ?int $providerId)` | `ConsumerRateCollectionDTO` |
+
+The service hands the currency codes on. An implementation takes them by the rule of [Accepted input](#accepted-input) and refuses another text with `ExchangeRatesInvalidArgumentException`.
 
 #### `PdoConsumerRateQueryRepository`
 
@@ -696,7 +718,7 @@ Beside its interface it has two reads that `ExchangeRates` uses:
 
 #### `activeRatesForBase()`
 
-Returns a `ConsumerRateCollectionDTO`, which iterates `ConsumerRateDTO` items and serializes as their list.
+Returns a `ConsumerRateCollectionDTO`, which iterates `ConsumerRateDTO` items and serializes as their list. Throws `ExchangeRatesInvalidArgumentException` when the code is not a currency code.
 
 ```php
 $collection = $service->activeRatesForBase('USD', null);
@@ -849,7 +871,7 @@ Host input → facade or service → transaction and locks of a write → tables
 
 1. **Input.** The application gives a provider code, two currency codes, a rate as a string and, for a value from a feed, the moment the provider published it. It checks its own permissions first, and that the currency codes are its own.
 2. **Write.** `ExchangeRatesManager::setRate()`, or a command service, validates the input, then runs one transaction: it locks the provider, decides from the stored rows, and writes the rate and its history.
-3. **Result.** `setRate()` returns whether it created the rate. `updateRate()` returns a `RateUpdateResultEnum`. A refused write throws; [Exceptions](#3-exceptions) lists what and when.
+3. **Result.** `setRate()` and `updateRate()` return a `RateUpdateResultEnum`, which says what the call did with the value. A refused write throws; [Exceptions](#3-exceptions) lists what and when.
 4. **Read.** `ExchangeRates` reads and converts with the enabled rates. The `Management/` query services list, filter and count for the application's own screens.
 
 Runnable versions are in [`examples/`](examples/), and the [Usage Guide](docs/guides/USAGE_GUIDE.md) walks through them.

@@ -8,7 +8,9 @@
   <img alt="Maatify.dev" src="https://www.maatify.dev/company-profile/maatify_logo_dark.svg">
 </picture>
 
-[![Status](https://img.shields.io/badge/Status-Development-blue)](CHANGELOG.md) [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json) [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE) [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-brightgreen)](phpstan.neon) [![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-blueviolet)](https://github.com/Maatify-ltd)
+[![Status](https://img.shields.io/badge/Status-Development-blue)](CHANGELOG.md) [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json) [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE) [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-brightgreen)](phpstan.neon)
+
+[![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-blueviolet)](https://github.com/Maatify-ltd)
 
 [![Usage Guide](https://img.shields.io/badge/Docs-Usage%20Guide-informational)](docs/guides/USAGE_GUIDE.md) [![Examples](https://img.shields.io/badge/Docs-Examples-informational)](examples/) [![Package Reference](https://img.shields.io/badge/Docs-Package%20Reference-informational)](EXCHANGE_RATES_PACKAGE_REFERENCE.md) [![Changelog](https://img.shields.io/badge/Docs-Changelog-informational)](CHANGELOG.md) [![Security Policy](https://img.shields.io/badge/Docs-Security%20Policy-informational)](SECURITY.md) [![Contributing Guide](https://img.shields.io/badge/Docs-Contributing%20Guide-informational)](CONTRIBUTING.md)
 
@@ -139,6 +141,8 @@ $rates = $consumerRateQueryService->activeRatesForBase('USD');
 #### Management — Provider
 
 ```php
+use Maatify\ExchangeRates\Provider\Management\Command\CreateProviderCommand;
+
 $id = $providerCommandService->create(
     new CreateProviderCommand(
         name:        'European Central Bank',
@@ -157,6 +161,9 @@ $providerCommandService->updateStatus($id, isActive: true);
 #### Management — Rate
 
 ```php
+use Maatify\ExchangeRates\Rate\Management\Command\CreateRateCommand;
+use Maatify\ExchangeRates\Rate\Management\Command\UpdateRateCommand;
+
 $rateId = $rateCommandService->create(
     new CreateRateCommand(
         providerId:         $id,
@@ -237,7 +244,7 @@ Invalid input is 400, a missing or deleted record is 404, and a conflict with st
 ## Security and Trust Boundaries
 
 - The package checks **no permission**. Check the rights of your own users before you call a write or show a list.
-- Values reach the database as bound parameters. Input that a column cannot hold is refused before that.
+- Values reach the database as bound parameters. A value to be stored that a column cannot hold is refused before that.
 - Names and descriptions are stored as given, and an error message can repeat part of a refused value. Escape both where you show them.
 - The connection is the application's: its credentials, encryption and database rights are not managed by the package.
 - A `PDOException` can carry details of your database. Do not show it to a user.

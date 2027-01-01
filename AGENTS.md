@@ -11,6 +11,6 @@ This repository is an independent Composer library. It builds and verifies on it
 
 New code follows the source topology declared in the [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md).
 
-Project-specific rules and approved exceptions are recorded in the [Decision Index](docs/decisions/DECISIONS_INDEX.md) or in this file. This file records none beyond the rules above. No path-scoped `AGENTS.md` files apply.
-
 Known difference from the pinned standards: the rules of a write run inside the two command repositories, under the locks they hold, while the Package Building Standard §13 places orchestration in Services. Changing it changes the repository interfaces, so raise it with the Owner first.
+
+Project-specific rules and approved exceptions are recorded in the [Decision Index](docs/decisions/DECISIONS_INDEX.md) or in this file. This file records no approved exception. No path-scoped `AGENTS.md` files apply.

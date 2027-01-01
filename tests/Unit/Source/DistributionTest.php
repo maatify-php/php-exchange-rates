@@ -7,8 +7,8 @@ namespace Maatify\ExchangeRates\Tests\Unit\Source;
 use PHPUnit\Framework\TestCase;
 
 /**
- * What a distribution archive of the package holds, as .gitattributes decides it. It is read here, not built:
- * the release checks build and open the archives themselves.
+ * What a distribution archive of the package holds, as .gitattributes decides it. The rules are checked here; no
+ * archive is built or opened.
  */
 final class DistributionTest extends TestCase
 {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\ExchangeRates\Provider\Management\Repository;
 
 use Maatify\ExchangeRates\Provider\Management\DTO\ProviderDTO;
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 
 interface ProviderQueryRepositoryInterface
 {
@@ -26,6 +27,8 @@ interface ProviderQueryRepositoryInterface
      *
      * @param  array<string, mixed>       $columnFilters
      * @return array{data: list<\Maatify\ExchangeRates\Provider\Management\DTO\ProviderListItemDTO>, pagination: array{page: int, per_page: int, total: int, filtered: int}}
+     *
+     * @throws ExchangeRatesInvalidArgumentException  When a filter cannot be used
      */
     public function list(
         int     $page,

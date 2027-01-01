@@ -37,7 +37,7 @@ All notable changes to this package will be documented here.
 - Transactions, display order and pages run on `maatify/php-persistence` `^1.1`, a new requirement.
 - `PdoProviderCommandRepository` and `PdoRateCommandRepository` no longer take a `ScopedOrderingManager`, and `RateCommandService` no longer takes one either.
 - `RateCommandRepositoryInterface::create()` checks itself that the provider exists, is active and is not deleted. The service did it before.
-- A `list()` filter that cannot be used is refused with `ExchangeRatesInvalidArgumentException` instead of being ignored or read as another value. A blank filter is not applied, in every list. `ExchangeRatesInvalidArgumentException::invalidFlag()` is new.
+- A `list()` filter that cannot be used is refused with `ExchangeRatesInvalidArgumentException` instead of being ignored or read as another value. A blank filter is not applied, in every list. A moment filter takes `Y-m-d H:i:s` only, so a date without a time is refused. The provider `code` filter and the rate `base_currency_code` filter are trimmed. `ExchangeRatesInvalidArgumentException::invalidFlag()` is new.
 - The reads of `ConsumerRateQueryService`, `RateHistoryQueryService::listByPair()` and `findRateAt()`, and their PDO repositories, take a currency code by the rule of the writes: three letters, trimmed and made uppercase. Another text is refused with `ExchangeRatesInvalidArgumentException` instead of being compared as it is.
 - A page number or a page size below 1 is read as 1. It was a database error, or a page without rows.
 - A count that cannot be read is a `PaginationExecutionException` of `maatify/php-persistence`. `ExchangeRatesStorageException::countFailed()` is gone, and `orderIsBusy()` is new.
