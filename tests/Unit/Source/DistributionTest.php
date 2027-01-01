@@ -4,28 +4,21 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Tests\Unit\Source;
 
+use Maatify\ExchangeRates\Scripts\Release\MarkdownDocument;
+use Maatify\ExchangeRates\Scripts\Release\PackageContract;
 use PHPUnit\Framework\TestCase;
 
 /**
  * What a distribution archive of the package holds, as .gitattributes decides it. The rules are checked here; no
- * archive is built or opened.
+ * archive is built or opened. The release verification checks built archives against the same lists.
  */
 final class DistributionTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../..';
 
-    /** What serves the development of the package only. */
-    private const array GOVERNANCE = ['AGENTS.md', '.agents', '.claude', 'docs/php-engineering-standards', 'docs/decisions'];
-
-    /** What an application that installs the package must find. */
-    private const array REQUIRED = [
-        'composer.json', 'LICENSE', 'README.md', 'CHANGELOG.md', 'SECURITY.md', 'llms.txt',
-        'EXCHANGE_RATES_PACKAGE_REFERENCE.md', 'docs/guides/USAGE_GUIDE.md', 'examples', 'schema', 'src',
-    ];
-
     public function testTheArchiveLeavesOutTheGovernanceOfThePackage(): void
     {
-        foreach (self::GOVERNANCE as $path) {
+        foreach (PackageContract::GOVERNANCE as $path) {
             self::assertFileExists(self::ROOT . '/' . $path);
             self::assertTrue(self::isLeftOut($path), "{$path} is shipped to applications");
         }
@@ -33,7 +26,7 @@ final class DistributionTest extends TestCase
 
     public function testTheArchiveKeepsWhatAnApplicationNeeds(): void
     {
-        foreach (self::REQUIRED as $path) {
+        foreach ([...PackageContract::REQUIRED_FILES, ...PackageContract::REQUIRED_DIRECTORIES] as $path) {
             self::assertFileExists(self::ROOT . '/' . $path);
             self::assertFalse(self::isLeftOut($path), "{$path} is left out of the archive");
         }
@@ -46,8 +39,8 @@ final class DistributionTest extends TestCase
         foreach (self::shippedDocuments() as $document) {
             $text = file_get_contents(self::ROOT . '/' . $document);
             self::assertIsString($text);
-            foreach (self::localLinks($text) as $link) {
-                $target = self::resolve(dirname($document), $link);
+            foreach ((new MarkdownDocument($text))->localLinks() as $link) {
+                $target = MarkdownDocument::resolve(dirname($document), $link);
                 if ($target === null || ! file_exists(self::ROOT . '/' . $target) || self::isLeftOut($target)) {
                     $broken[] = "{$document}: {$link}";
                 }
@@ -91,40 +84,5 @@ final class DistributionTest extends TestCase
                 yield $path;
             }
         }
-    }
-
-    /** @return list<string> the targets of the Markdown and HTML links that name a file of the package */
-    private static function localLinks(string $text): array
-    {
-        $prose = (string) preg_replace(['/^```.*?^```/ms', '/`[^`\n]*`/'], '', $text);
-        preg_match_all('/\]\(\s*<?([^)\s>]+)|\b(?:href|src|srcset)="([^"]+)"|^\[[^\]]+\]:\s+(\S+)/m', $prose, $found, PREG_SET_ORDER);
-
-        $links = [];
-        foreach ($found as $match) {
-            $target = (string) strtok($match[count($match) - 1], '#');
-            if ($target !== '' && ! str_starts_with($match[count($match) - 1], '#') && preg_match('~\A[a-z][a-z0-9+.-]*:~i', $target) !== 1) {
-                $links[] = $target;
-            }
-        }
-
-        return $links;
-    }
-
-    /** The target from the root, or null when it leaves the package. */
-    private static function resolve(string $directory, string $link): ?string
-    {
-        $parts = [];
-        foreach (explode('/', ($directory === '.' ? '' : $directory . '/') . $link) as $part) {
-            if ($part === '..') {
-                if ($parts === []) {
-                    return null;
-                }
-                array_pop($parts);
-            } elseif ($part !== '' && $part !== '.') {
-                $parts[] = $part;
-            }
-        }
-
-        return implode('/', $parts);
     }
 }

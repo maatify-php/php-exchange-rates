@@ -1,0 +1,72 @@
+# Release Artifact Verification of one commit of main for one exact version. A run records the version, the
+# commit and the result of the mechanical checks. The review of the Lead and the release itself stay outside it.
+name: Release Artifact Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact version to be released, such as 1.0.0-rc.1
+        required: true
+        type: string
+      sha:
+        description: Full SHA of the commit of main to verify
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-verification-${{ inputs.version }}-${{ inputs.sha }}
+  cancel-in-progress: false
+
+env:
+  COMPOSER_NO_INTERACTION: "1"
+  EXTENSIONS: bcmath, mbstring, pdo, pdo_mysql
+
+jobs:
+  verify:
+    name: Release artifact ${{ inputs.version }} at ${{ inputs.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          extensions: ${{ env.EXTENSIONS }}
+          tools: composer:2.11.4
+          coverage: none
+      - name: Check the installed PHP
+        run: scripts/verify-php-runtime.sh 8.4
+      - name: Require a commit of main
+        env:
+          SHA: ${{ inputs.sha }}
+        run: git merge-base --is-ancestor "$SHA" refs/remotes/origin/main
+      - name: Install the tools of the verification
+        run: composer install --no-progress
+      - name: Verify the release artifact
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ inputs.sha }}
+        run: composer verify:release-artifact -- "$VERSION" "$SHA" --output="$RUNNER_TEMP/release-artifact" | tee "$RUNNER_TEMP/release-artifact.txt"
+      - name: Show the report in the run
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/release-artifact.txt" ]; then
+            { echo '```text'; cat "$RUNNER_TEMP/release-artifact.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-artifact-${{ inputs.version }}
+          path: ${{ runner.temp }}/release-artifact
+          if-no-files-found: ignore
+          retention-days: 90

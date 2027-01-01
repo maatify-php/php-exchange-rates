@@ -1,0 +1,330 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\ExchangeRates\Tests\Unit\Script;
+
+use Maatify\ExchangeRates\Tests\Support\ReleaseFixture;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Runs scripts/verify-published-artifact.php against a Composer channel on disk that serves the fixture package,
+ * with the evidence that scripts/verify-release-artifact.php left for the same tree. Nothing uses the network.
+ */
+final class PublishedArtifactVerificationTest extends TestCase
+{
+    /** @var array<string, ReleaseFixture> one qualified fixture per target, which each test copies */
+    private static array $qualified = [];
+
+    private ReleaseFixture $fixture;
+    private string $sha;
+
+    protected function tearDown(): void
+    {
+        $this->fixture->remove();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        foreach (self::$qualified as $fixture) {
+            $fixture->remove();
+        }
+        self::$qualified = [];
+    }
+
+    private static function qualified(string $target): ReleaseFixture
+    {
+        if (! isset(self::$qualified[$target])) {
+            $fixture = new ReleaseFixture($target);
+            [$exit, $output] = $fixture->script('verify-release-artifact.php', [
+                $target, $fixture->commit(), '--repository=' . $fixture->repository, '--output=' . $fixture->root . '/qualified',
+            ]);
+            self::assertSame(0, $exit, $output);
+            self::$qualified[$target] = $fixture;
+        }
+
+        return self::$qualified[$target];
+    }
+
+    /** A fixture qualified for $target, tagged and served. */
+    private function publish(string $target = '1.0.0-rc.1'): void
+    {
+        $this->fixture = self::qualified($target)->copy();
+        $this->sha     = $this->fixture->head();
+
+        $this->fixture->git('tag', 'v' . $target, $this->sha);
+        $this->fixture->channel($this->sha);
+    }
+
+    /** @return array<string, string> the options of a run, each as "--name=value" */
+    private function options(): array
+    {
+        $evidence = $this->fixture->root . '/qualified/evidence.json';
+
+        return [
+            'evidence'        => $evidence,
+            'evidence-sha256' => (string) hash_file('sha256', $evidence),
+            'acceptance'      => 'work-record-1',
+            'channel'         => 'file://' . $this->fixture->root . '/channel',
+            'source'          => 'file://' . $this->fixture->repository,
+            'output'          => $this->fixture->root . '/published',
+        ];
+    }
+
+    /**
+     * @param array<string, string> $options
+     * @param array<string, string> $environment
+     *
+     * @return array{int, string}
+     */
+    private function verify(array $options, array $environment = []): array
+    {
+        $arguments = [];
+        foreach ($options as $name => $value) {
+            $arguments[] = "--{$name}={$value}";
+        }
+
+        return $this->fixture->script('verify-published-artifact.php', $arguments, $environment);
+    }
+
+    /** @return array<mixed> */
+    private function published(): array
+    {
+        $result = json_decode((string) file_get_contents($this->fixture->root . '/published/pav.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($result);
+
+        return $result;
+    }
+
+    /** @return array<string, array{string}> */
+    public static function targets(): array
+    {
+        return ['a release candidate' => ['1.0.0-rc.1'], 'a stable version' => ['1.2.3']];
+    }
+
+    #[DataProvider('targets')]
+    public function testThePublishedVersionThatWasQualifiedPasses(string $target): void
+    {
+        $this->publish($target);
+
+        [$exit, $output] = $this->verify($this->options());
+
+        self::assertSame(0, $exit, $output);
+        $result = $this->published();
+        self::assertSame('PASS', $result['result']);
+        self::assertNull($result['cause']);
+        self::assertNull($result['publicationState']);
+        self::assertSame($target, $result['version']);
+        self::assertSame($this->sha, $result['sha']);
+        self::assertSame('dist', $result['installationSource']);
+        self::assertSame('dist', $result['preferredInstall']);
+        self::assertSame('false', $result['sourceFallback']);
+        self::assertIsString($result['composer']);
+        self::assertStringContainsString('Composer', $result['composer']);
+        self::assertSame($this->sha, $this->section($result, 'dist')['reference']);
+        self::assertSame($this->sha, $this->section($result, 'source')['reference']);
+        self::assertSame('work-record-1', $result['acceptance']);
+        self::assertArrayHasKey('src/Rate.php', $this->section($result, 'files'));
+        self::assertIsString($result['installPath']);
+        self::assertFileExists($this->fixture->root . '/published/installed.json');
+        self::assertFileExists($this->fixture->root . '/published/composer.lock');
+        self::assertStringContainsString('Published Artifact Verification: PASS', $output);
+    }
+
+    public function testTheEnvironmentOfTheCallerDoesNotDecideTheInstallation(): void
+    {
+        $this->publish();
+        mkdir($this->fixture->root . '/home');
+        file_put_contents($this->fixture->root . '/home/config.json', '{"config": {"preferred-install": "source"}}');
+
+        [$exit, $output] = $this->verify($this->options(), [
+            'COMPOSER'      => $this->fixture->root . '/no-such.json',
+            'COMPOSER_HOME' => $this->fixture->root . '/home',
+        ]);
+
+        self::assertSame(0, $exit, $output);
+        self::assertSame('dist', $this->published()['installationSource']);
+    }
+
+    /**
+     * @return array<string, array{\Closure(self): array<string, string>, ?string, ?string, string}>
+     *         the options of the run, then the cause, the publication state and a part of the failure
+     */
+    public static function failures(): array
+    {
+        $reserve = static fn(string $field, mixed $value): \Closure => static function (self $t) use ($field, $value): array {
+            $t->fixture->channel($t->sha, change: static function (array $entry) use ($field, $value): array {
+                [$group, $key] = explode('.', $field);
+                self::assertIsArray($entry[$group]);
+                $entry[$group][$key] = $value;
+
+                return $entry;
+            });
+
+            return $t->options();
+        };
+        $other = static fn(\Closure $change): \Closure => static function (self $t) use ($change): array {
+            $change($t->fixture);
+            $t->fixture->channel($t->sha, archived: $t->fixture->commit());
+
+            return $t->options();
+        };
+
+        return [
+            'another evidence than the accepted one' => [
+                static fn(self $t) => ['evidence-sha256' => str_repeat('0', 64)] + $t->options(),
+                'undetermined', null, 'does not have the recorded SHA-256',
+            ],
+            'no evidence' => [
+                static fn(self $t) => ['evidence' => $t->fixture->root . '/none.json'] + $t->options(),
+                'undetermined', null, 'cannot be read',
+            ],
+            'evidence of a failed verification' => [
+                static fn(self $t) => $t->changedEvidence('"mechanical": "PASS"', '"mechanical": "FAIL"'),
+                'undetermined', null, 'mechanical',
+            ],
+            'evidence of another package' => [
+                static fn(self $t) => $t->changedEvidence('"package": "maatify/php-exchange-rates"', '"package": "maatify/another"'),
+                'undetermined', null, 'another package',
+            ],
+            'no acceptance' => [
+                static fn(self $t) => array_diff_key($t->options(), ['acceptance' => 0]),
+                'undetermined', null, 'acceptance',
+            ],
+            'a tag on other content' => [
+                static function (self $t): array {
+                    $t->fixture->write('llms.txt', "changed\n");
+                    $t->fixture->git('tag', '--force', 'v' . $t->fixture->target, $t->fixture->commit());
+
+                    return $t->options();
+                },
+                'content', null, 'points to',
+            ],
+            'no tag' => [
+                static function (self $t): array {
+                    $t->fixture->git('tag', '--delete', 'v' . $t->fixture->target);
+
+                    return $t->options();
+                },
+                'undetermined', null, 'has no tag',
+            ],
+            'other bytes than the qualified ones' => [
+                $other(static fn(ReleaseFixture $f) => $f->write('llms.txt', "changed\n")),
+                'channel', null, 'differs: llms.txt',
+            ],
+            'a file too many' => [
+                $other(static fn(ReleaseFixture $f) => $f->replace('.gitattributes', "/AGENTS.md export-ignore\n", '')),
+                'channel', null, 'holds AGENTS.md',
+            ],
+            'a file too few' => [
+                $other(static fn(ReleaseFixture $f) => $f->delete('llms.txt')),
+                'channel', null, 'lacks llms.txt',
+            ],
+            'another dist reference' => [$reserve('dist.reference', str_repeat('a', 40)), 'channel', null, 'dist reference'],
+            'another source reference' => [$reserve('source.reference', str_repeat('a', 40)), 'channel', null, 'source reference'],
+            'another source repository' => [$reserve('source.url', 'file:///tmp/elsewhere'), 'channel', null, 'source repository'],
+            'only a source' => [
+                static function (self $t): array {
+                    $t->fixture->channel($t->sha, change: static function (array $entry): array {
+                        unset($entry['dist']);
+
+                        return $entry;
+                    });
+
+                    return $t->options();
+                },
+                'channel', null, 'no dist',
+            ],
+            'a dist that cannot be downloaded' => [$reserve('dist.url', 'file:///tmp/exchange-rates-none.zip'), 'undetermined', 'RE-VERIFY', 'did not install'],
+            'a version the channel does not serve' => [
+                static function (self $t): array {
+                    file_put_contents($t->fixture->root . '/channel/packages.json', '{"packages":{}}');
+
+                    return $t->options();
+                },
+                'undetermined', 'RE-VERIFY', 'did not install',
+            ],
+            'installed from source although a dist is there' => [
+                static fn(self $t) => ['composer' => $t->composerThatRecordsASourceInstallation()] + $t->options(),
+                'channel', null, 'installed from source',
+            ],
+        ];
+    }
+
+    /** @param \Closure(self): array<string, string> $arrange */
+    #[DataProvider('failures')]
+    public function testAnythingElseDoesNotPass(\Closure $arrange, ?string $cause, ?string $publicationState, string $message): void
+    {
+        $this->publish();
+        $options = $arrange($this);
+
+        [$exit, $output] = $this->verify($options);
+
+        self::assertSame(1, $exit, $output);
+        $result = $this->published();
+        self::assertSame('NOT PASS', $result['result'], $output);
+        self::assertSame($cause, $result['cause'], $output);
+        self::assertSame($publicationState, $result['publicationState'], $output);
+        self::assertStringContainsString($message, implode("\n", array_filter($this->section($result, 'failures'), 'is_string')), $output);
+        self::assertStringContainsString('Published Artifact Verification: NOT PASS', $output);
+    }
+
+    public function testAnUnknownOptionIsRefused(): void
+    {
+        $this->publish();
+
+        [$exit, $output] = $this->verify(['unknown' => 'x'] + $this->options());
+
+        self::assertSame(2, $exit, $output);
+        self::assertStringContainsString('--unknown', $output);
+    }
+
+    /** @return array<string, string> the options with evidence that says something else, under its own hash */
+    private function changedEvidence(string $search, string $replacement): array
+    {
+        $evidence = $this->fixture->root . '/changed.json';
+        $content  = (string) file_get_contents($this->fixture->root . '/qualified/evidence.json');
+        self::assertStringContainsString($search, $content);
+        file_put_contents($evidence, str_replace($search, $replacement, $content));
+
+        return ['evidence' => $evidence, 'evidence-sha256' => (string) hash_file('sha256', $evidence)] + $this->options();
+    }
+
+    /** A stand-in for Composer: runs the real one, then records the installation as one from source. */
+    private function composerThatRecordsASourceInstallation(): string
+    {
+        $stand = $this->fixture->root . '/composer.php';
+        $real  = getenv('COMPOSER_BINARY');
+        file_put_contents($stand, sprintf(
+            <<<'PHP'
+                <?php
+                $real    = %s;
+                $command = $real === null ? ['composer'] : [PHP_BINARY, $real];
+                $process = proc_open([...$command, ...array_slice($argv, 1)], [STDIN, STDOUT, STDERR], $pipes);
+                $status  = proc_close($process);
+                $file    = 'vendor/composer/installed.json';
+                if ($status === 0 && is_file($file)) {
+                    file_put_contents($file, str_replace('"installation-source": "dist"', '"installation-source": "source"', file_get_contents($file)));
+                }
+                exit($status);
+                PHP,
+            var_export($real === false ? null : $real, true),
+        ));
+
+        return $stand;
+    }
+
+    /**
+     * @param array<mixed> $data
+     *
+     * @return array<mixed>
+     */
+    private function section(array $data, string $key): array
+    {
+        self::assertArrayHasKey($key, $data);
+        self::assertIsArray($data[$key]);
+
+        return $data[$key];
+    }
+}
