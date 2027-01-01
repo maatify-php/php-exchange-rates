@@ -30,6 +30,7 @@ use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
  */
 final class PdoConsumerRateQueryRepository implements ConsumerRateQueryRepositoryInterface
 {
+    /** @throws ExchangeRatesInvalidArgumentException for a connection that does not throw its errors or changes the rows it reads */
     public function __construct(private readonly PDO $pdo)
     {
         UsableConnection::assert($pdo);

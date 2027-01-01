@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Provider\Management\Repository\Pdo;
 
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 use Maatify\ExchangeRates\Common\ColumnFilters;
 use Maatify\ExchangeRates\Provider\Management\Repository\ProviderQueryRepositoryInterface;
 use Maatify\ExchangeRates\Provider\Management\DTO\ProviderDTO;
@@ -21,6 +22,7 @@ final class PdoProviderQueryRepository implements ProviderQueryRepositoryInterfa
 {
     private readonly PageReader $pages;
 
+    /** @throws ExchangeRatesInvalidArgumentException for a connection that does not throw its errors or changes the rows it reads */
     public function __construct(private readonly PDO $pdo)
     {
         UsableConnection::assert($pdo);

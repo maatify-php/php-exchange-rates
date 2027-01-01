@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Provider\Management\Repository\Pdo;
 
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 use Maatify\ExchangeRates\Exception\ExchangeRatesCodeAlreadyExistsException;
 use Maatify\ExchangeRates\Exception\ExchangeRatesNotFoundException;
 use Maatify\ExchangeRates\Provider\Management\Command\CreateProviderCommand;
@@ -30,6 +31,8 @@ final readonly class PdoProviderCommandRepository implements ProviderCommandRepo
 
     /**
      * @param WriteTransactionInterface|null $transaction for the facades of the package; without it every write owns its transaction
+     *
+     * @throws ExchangeRatesInvalidArgumentException for a connection that does not throw its errors or changes the rows it reads
      */
     public function __construct(
         private PDO            $pdo,

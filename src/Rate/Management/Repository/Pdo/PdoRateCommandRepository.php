@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Rate\Management\Repository\Pdo;
 
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 use Maatify\ExchangeRates\Enum\RateUpdateResultEnum;
 use Maatify\ExchangeRates\Exception\ExchangeRatesCodeAlreadyExistsException;
 use Maatify\ExchangeRates\Exception\ExchangeRatesConflictException;
@@ -36,6 +37,8 @@ final readonly class PdoRateCommandRepository implements RateCommandRepositoryIn
 
     /**
      * @param WriteTransactionInterface|null $transaction for the facades of the package; without it every write owns its transaction
+     *
+     * @throws ExchangeRatesInvalidArgumentException for a connection that does not throw its errors or changes the rows it reads
      */
     public function __construct(
         private PDO               $pdo,

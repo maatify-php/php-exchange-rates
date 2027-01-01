@@ -35,7 +35,7 @@ It does not read or join any table of your application. Currency codes are ISO 4
 ## Requirements
 
 - PHP 8.4 or later within PHP 8, with `ext-bcmath`, `ext-mbstring`, `ext-pdo` and `ext-pdo_mysql`. The suites pass on 8.4, 8.5 and 8.6.
-- A MySQL-protocol database through PDO. The suites pass on MariaDB 11.4 and 11.8 and on MySQL 8.4; other servers are not verified.
+- A MySQL-protocol database through PDO, with `PDO::ERRMODE_EXCEPTION`, autocommit on and the default column names and `NULL`s of PDO. The suites pass on MariaDB 11.4 and 11.8 and on MySQL 8.4; other servers are not verified.
 - [`maatify/exceptions`](https://github.com/Maatify/exceptions) `^1.0`, the base of every exception of the package.
 - [`maatify/php-persistence`](https://github.com/Maatify-ltd/php-persistence) `^1.1` for transactions, display order and pages.
 - [`maatify/shared-common`](https://github.com/Maatify/SharedCommon) `^1.0` for the clock.
@@ -239,7 +239,7 @@ try {
 }
 ```
 
-Invalid input is 400, a missing or deleted record is 404, and a conflict with stored data is 409. A mistake in the application's own code, such as a write inside an open transaction, is 500. A database failure the package does not expect stays a `PDOException`. The [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md#3-exceptions) lists every exception and the accepted input.
+Invalid input is 400, and so is a connection the package refuses. A missing or deleted record is 404, and a conflict with stored data is 409. A mistake in the application's own code, such as a write inside an open transaction, is 500. A database failure the package does not expect stays a `PDOException`. The [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md#3-exceptions) lists every exception and the accepted input.
 
 ## Security and Trust Boundaries
 

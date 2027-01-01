@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\ExchangeRates\Rate\Management\Repository\Pdo;
 
+use Maatify\ExchangeRates\Exception\ExchangeRatesInvalidArgumentException;
 use Maatify\ExchangeRates\Common\ColumnFilters;
 use Maatify\ExchangeRates\Rate\Management\Repository\RateQueryRepositoryInterface;
 use Maatify\ExchangeRates\Rate\Management\DTO\RateDTO;
@@ -21,6 +22,7 @@ final class PdoRateQueryRepository implements RateQueryRepositoryInterface
 {
     private readonly PageReader $pages;
 
+    /** @throws ExchangeRatesInvalidArgumentException for a connection that does not throw its errors or changes the rows it reads */
     public function __construct(private readonly PDO $pdo)
     {
         UsableConnection::assert($pdo);

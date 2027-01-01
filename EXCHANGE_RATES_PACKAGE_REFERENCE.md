@@ -646,7 +646,7 @@ The search covers `base_currency_code` and `target_currency_code`. See [Filters 
 ### `RateHistoryWriter`
 `Maatify\ExchangeRates\RateHistory\Management\Repository\Pdo\RateHistoryWriter`
 
-Writes the history rows. **Not a public service** — called only by `PdoRateCommandRepository`.
+Writes the history rows. **Not a public service** — called only by `PdoRateCommandRepository`. Give it the connection of that repository, so the history row is saved in the same transaction as the rate.
 
 | Method | Signature | Notes |
 |---|---|---|
@@ -753,9 +753,9 @@ $dto->providerId          // int — internal only
 
 The package ships no container configuration. Use a [facade](#facades), build the services directly, or wire the same classes in the application's own container.
 
-The connection must use `PDO::ERRMODE_EXCEPTION`, the default of PHP. In another mode a write would not notice a silent failure. Autocommit stays on, the default of MySQL and MariaDB: with it off, a read opens a transaction by itself, and the next write is refused.
+The connection must use `PDO::ERRMODE_EXCEPTION`, the default of PHP. In another mode a write would not notice a silent failure. Autocommit stays on, the default of MySQL and MariaDB: with it off, a read opens a transaction by itself, later reads keep seeing its data until a commit, and a write that owns its transaction is refused.
 
-The repositories read their rows by column name and take a `NULL` for "not deleted", so `PDO::ATTR_CASE`, `PDO::ATTR_ORACLE_NULLS` and `PDO::ATTR_FETCH_TABLE_NAMES` stay at their defaults. Every PDO repository, and so every facade, refuses a connection that keeps errors silent or only warns of them, or has `CASE_UPPER`, `NULL_TO_STRING` or table names, when it is built.
+The repositories read their rows by column name and take a `NULL` for "not deleted", so `PDO::ATTR_CASE`, `PDO::ATTR_ORACLE_NULLS` and `PDO::ATTR_FETCH_TABLE_NAMES` stay at their defaults. Every PDO repository, and so every facade, refuses a connection that keeps errors silent or only warns of them, or has `CASE_UPPER`, `NULL_TO_STRING` or table names, when it is built. The check runs then, so do not change these settings afterwards.
 
 ```php
 use Maatify\ExchangeRates\Provider\Management\Repository\Pdo\{PdoProviderCommandRepository, PdoProviderQueryRepository};
