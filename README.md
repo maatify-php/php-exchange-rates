@@ -354,7 +354,7 @@ In a new project with its own Composer home and cache, and without the `COMPOSER
 
 A `NOT PASS` names a cause: `content` when the tag does not hold the qualified commit, `channel` when the tag does but the installed package differs from the qualified one, and `undetermined` otherwise. When Composer does not install the version, the publication state has to be verified again. A version without `dist` does not pass, as the package declares no source-only delivery.
 
-Options: `--channel=<url>` installs from one Composer repository instead of Packagist, which then has to serve the dependencies too; `--source=<url>` reads the tag from another repository; `--distribution=composer-archive` compares with the Composer archive; `--composer=<phar>` runs another Composer.
+Options: `--channel=<url>` installs from one Composer repository instead of Packagist, which then has to serve the dependencies too; `--source=<url>` reads the tag from another address of the repository, such as a local clone (the channel still has to name the repository of `support.source`); `--distribution=composer-archive` compares with the Composer archive; `--composer=<phar>` runs another Composer.
 
 ### Source layout
 

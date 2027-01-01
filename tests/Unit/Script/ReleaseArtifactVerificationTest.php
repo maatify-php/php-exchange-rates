@@ -54,7 +54,7 @@ final class ReleaseArtifactVerificationTest extends TestCase
         self::assertSame($target, $evidence['target']);
         self::assertSame($sha, $evidence['sha']);
         self::assertSame('v' . $target, $evidence['tag']);
-        self::assertSame('https://github.com/example/fixture', $evidence['sourceRepository']);
+        self::assertSame(ReleaseFixture::SOURCE, $evidence['sourceRepository']);
         self::assertSame('PASS', $evidence['mechanical']);
         self::assertSame('PENDING', $evidence['semantic']);
 
@@ -434,12 +434,14 @@ final class ReleaseArtifactVerificationTest extends TestCase
     public function testADeprecationRegistryThatTheReadmeLinksToPasses(): void
     {
         $this->fixture = new ReleaseFixture();
-        $this->fixture->write('DEPRECATIONS.md', "# Deprecations\n");
+        $this->fixture->write('DEPRECATIONS.md', "# Deprecations\n\nRetired in 0.9.0.\n");
         $this->fixture->append('README.md', "\n[Deprecations](DEPRECATIONS.md)\n");
 
         [$exit, $output] = $this->verify($this->fixture->commit());
 
         self::assertSame(0, $exit, $output);
+        self::assertContains('DEPRECATIONS.md', $this->section($this->evidence(), 'releaseDocuments'));
+        self::assertContains('DEPRECATIONS.md also names 0.9.0', $this->facts('RP-ID-TARGET'));
     }
 
     public function testTheEvidenceNotesWhatTheLeadHasToRead(): void

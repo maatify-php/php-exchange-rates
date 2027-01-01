@@ -161,8 +161,14 @@ final class PublishedArtifactVerificationTest extends TestCase
     {
         $this->publish();
         $source  = 'file://' . $this->fixture->repository;
-        $options = $this->changedEvidence('"sourceRepository": "https://github.com/example/fixture"', '"sourceRepository": "' . $source . '"');
+        $options = $this->changedEvidence('"sourceRepository": "' . ReleaseFixture::SOURCE . '"', '"sourceRepository": "' . $source . '"');
         unset($options['source']);
+        $this->fixture->channel($this->sha, change: static function (array $entry) use ($source): array {
+            self::assertIsArray($entry['source']);
+            $entry['source']['url'] = $source;
+
+            return $entry;
+        });
 
         [$exit, $output] = $this->verify($options);
 
@@ -237,10 +243,9 @@ final class PublishedArtifactVerificationTest extends TestCase
     {
         $this->publish();
         $this->fixture->git('tag', '--force', '--annotate', '--message=release', 'v' . $this->fixture->target, $this->sha);
-        $source = 'file://' . $this->fixture->repository;
-        $this->fixture->channel($this->sha, change: static function (array $entry) use ($source): array {
+        $this->fixture->channel($this->sha, change: static function (array $entry): array {
             self::assertIsArray($entry['source']);
-            $entry['source']['url'] = $source . '.git';
+            $entry['source']['url'] = ReleaseFixture::SOURCE . '.git';
 
             return $entry;
         });
@@ -387,18 +392,22 @@ final class PublishedArtifactVerificationTest extends TestCase
             'another source reference' => [$reserve('source.reference', str_repeat('a', 40)), 'channel', null, 'source reference'],
             'another source repository' => [$reserve('source.url', 'file:///tmp/elsewhere'), 'channel', null, 'source repository'],
             'only a source' => [
-                static function (self $t): array {
-                    $t->fixture->channel($t->sha, change: static function (array $entry): array {
-                        unset($entry['dist']);
+                static fn(self $t) => $t->withSourceOnDisk(static function (array $entry): array {
+                    unset($entry['dist']);
 
-                        return $entry;
-                    });
-
-                    return $t->options();
-                },
+                    return $entry;
+                }),
                 'channel', null, 'no dist',
             ],
-            'a dist that cannot be downloaded' => [$reserve('dist.url', 'file:///tmp/exchange-rates-none.zip'), 'undetermined', 'RE-VERIFY', 'did not install'],
+            'a dist that cannot be downloaded' => [
+                static fn(self $t) => $t->withSourceOnDisk(static function (array $entry): array {
+                    self::assertIsArray($entry['dist']);
+                    $entry['dist']['url'] = 'file:///tmp/exchange-rates-none.zip';
+
+                    return $entry;
+                }),
+                'undetermined', 'RE-VERIFY', 'did not install',
+            ],
             'a version the channel does not serve' => [
                 static function (self $t): array {
                     file_put_contents($t->fixture->root . '/channel/packages.json', '{"packages":{}}');
@@ -446,6 +455,28 @@ final class PublishedArtifactVerificationTest extends TestCase
         self::assertStringContainsString('Published Artifact Verification: NOT PASS', $output);
     }
 
+    /** @return array<string, array{string}> */
+    public static function programsThatAreNotComposer(): array
+    {
+        return ['a file that is not there' => [''], 'a program that says nothing' => ['<?php exit(0);']];
+    }
+
+    #[DataProvider('programsThatAreNotComposer')]
+    public function testWithoutAComposerThereIsNoVerdict(string $program): void
+    {
+        $this->publish();
+        $composer = $this->fixture->root . '/not-composer.php';
+        if ($program !== '') {
+            file_put_contents($composer, $program);
+        }
+
+        [$exit, $output] = $this->verify(['composer' => $composer] + $this->options());
+
+        self::assertSame(2, $exit, $output);
+        self::assertStringContainsString('is not a Composer', $output);
+        self::assertFileDoesNotExist($this->fixture->root . '/published/pav.json');
+    }
+
     public function testAnUnknownOptionIsRefused(): void
     {
         $this->publish();
@@ -454,6 +485,27 @@ final class PublishedArtifactVerificationTest extends TestCase
 
         self::assertSame(2, $exit, $output);
         self::assertStringContainsString('--unknown', $output);
+    }
+
+    /**
+     * Serves the entry $change makes with the source on disk, so that a run that installs from it, or falls back
+     * to it, needs no network.
+     *
+     * @param \Closure(array<string, mixed>): array<string, mixed> $change
+     *
+     * @return array<string, string> the options of the run
+     */
+    private function withSourceOnDisk(\Closure $change): array
+    {
+        $source = 'file://' . $this->fixture->repository;
+        $this->fixture->channel($this->sha, change: static function (array $entry) use ($source, $change): array {
+            self::assertIsArray($entry['source']);
+            $entry['source']['url'] = $source;
+
+            return $change($entry);
+        });
+
+        return $this->options();
     }
 
     /** @return array<string, string> the options with evidence that says something else, under its own hash */

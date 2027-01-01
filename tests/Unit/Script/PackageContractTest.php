@@ -19,7 +19,7 @@ final class PackageContractTest extends TestCase
         $paths = [
             'AGENTS.md', 'src/CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md', '.cursor/rules/a.mdc',
             '.cursorrules', '.windsurfrules', '.agents/skills/a/SKILL.md', '.claude/settings.json',
-            'docs/decisions/DECISIONS_INDEX.md', 'composer.lock', 'vendor/autoload.php', 'auth.json', '.env',
+            'docs/decisions/DECISIONS_INDEX.md', 'docs/php-engineering-standards/STANDARDS_MANIFEST.md', 'composer.lock', 'vendor/autoload.php', 'auth.json', '.env',
             'examples/.env.local', 'id_rsa', 'id_ecdsa', 'server.pem', 'server.key', 'cert.p12', 'cert.pfx', '.netrc',
             '.idea/workspace.xml', '.vscode/settings.json', '.fleet/settings.json', 'package.iml', '.DS_Store',
             'Thumbs.db', '.phpunit.result.cache', '.phpunit.cache/test-results', '.php-cs-fixer.cache', 'src/Rate.php.orig',

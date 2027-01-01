@@ -12,6 +12,9 @@ final class ReleaseFixture
 {
     public const string PACKAGE = 'maatify/php-exchange-rates';
 
+    /** The source repository the manifest of the fixture names, and its channel with it. */
+    public const string SOURCE = 'https://github.com/example/fixture';
+
     public readonly string $root;
     public readonly string $repository;
 
@@ -35,7 +38,7 @@ final class ReleaseFixture
             'description' => 'Fixture of the release verification.',
             'type'        => 'library',
             'license'     => 'proprietary',
-            'support'     => ['source' => 'https://github.com/example/fixture'],
+            'support'     => ['source' => self::SOURCE],
             'autoload'    => ['psr-4' => ['Maatify\ExchangeRates\\' => 'src/']],
             'require'     => ['php' => '^8.4'],
         ];
@@ -143,7 +146,7 @@ final class ReleaseFixture
 
     /**
      * A Composer repository in the directory "channel" that serves one version of the package: a dist archive of
-     * $archived and the Git repository as source. $change alters the entry the channel publishes.
+     * $archived and the source repository of the manifest. $change alters the entry the channel publishes.
      *
      * @param (\Closure(array<string, mixed>): array<string, mixed>)|null $change
      *
@@ -161,7 +164,7 @@ final class ReleaseFixture
             'name'    => self::PACKAGE,
             'version' => 'v' . $this->target,
             'dist'    => ['type' => 'zip', 'url' => 'file://' . $channel . '/package.zip', 'reference' => $sha],
-            'source'  => ['type' => 'git', 'url' => 'file://' . $this->repository, 'reference' => $sha],
+            'source'  => ['type' => 'git', 'url' => self::SOURCE, 'reference' => $sha],
             'require' => ['php' => '^8.4'],
         ];
         if ($change !== null) {

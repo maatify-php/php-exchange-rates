@@ -10,7 +10,7 @@ declare(strict_types=1);
  *       --acceptance=<where the Lead recorded it> --output=<directory>
  *
  * Exit 0 for PASS, 1 for NOT PASS, 2 when the verification could not run. --channel=<url> installs from one
- * Composer repository instead of Packagist, --source=<url> reads the tag from another source repository,
+ * Composer repository instead of Packagist, --source=<url> reads the tag from another address of the repository,
  * --distribution=composer-archive compares with that archive instead of the git one, and --composer=<phar>
  * runs another Composer.
  */

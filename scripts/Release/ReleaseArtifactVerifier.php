@@ -101,7 +101,8 @@ final class ReleaseArtifactVerifier
             }
 
             $manifest = $this->checkManifest($checkout, $environment);
-            $this->checkDocuments($checkout, $target);
+            $documents = [...PackageContract::RELEASE_DOCUMENTS, ...(isset($tree[PackageContract::DEPRECATIONS]) ? [PackageContract::DEPRECATIONS] : [])];
+            $this->checkDocuments($checkout, $target, $documents);
 
             $evidence = [
                 'package'          => PackageContract::NAME,
@@ -115,7 +116,7 @@ final class ReleaseArtifactVerifier
                     'git'      => trim(Shell::output(['git', '--version'], $work, $environment)),
                 ],
                 'archives'         => $archives,
-                'releaseDocuments' => PackageContract::RELEASE_DOCUMENTS,
+                'releaseDocuments' => $documents,
                 'obligations'      => $this->obligations(),
                 'mechanical'       => $this->failures === [] ? 'PASS' : 'FAIL',
                 'semantic'         => 'PENDING',
@@ -322,8 +323,10 @@ final class ReleaseArtifactVerifier
     /**
      * The mechanical facts of RP-ID-TARGET, RP-INSTALL, RP-CL-STRUCT and RP-SEC-LIFECYCLE. The documents are
      * read from the checkout: RP-DIST proves that the archives hold the same bytes.
+     *
+     * @param list<string> $documents the documents of the release
      */
-    private function checkDocuments(string $checkout, string $target): void
+    private function checkDocuments(string $checkout, string $target, array $documents): void
     {
         $read = static fn(string $path): MarkdownDocument => new MarkdownDocument(
             is_file("{$checkout}/{$path}") ? (string) file_get_contents("{$checkout}/{$path}") : '',
@@ -333,7 +336,7 @@ final class ReleaseArtifactVerifier
         if (! self::names($read('README.md')->text(), $target)) {
             $this->fail('RP-ID-TARGET', "README.md does not name {$target} outside code blocks");
         }
-        foreach (PackageContract::RELEASE_DOCUMENTS as $document) {
+        foreach ($documents as $document) {
             preg_match_all('/\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.?\d+)?/i', $read($document)->visible(), $versions);
             $others = array_diff(array_unique($versions[0]), [$target]);
             if ($others !== []) {

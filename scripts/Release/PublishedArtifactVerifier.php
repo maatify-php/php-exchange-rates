@@ -28,7 +28,7 @@ final class PublishedArtifactVerifier
      * @param string       $output       a new or empty directory for the result
      * @param list<string> $composer     the command that runs Composer
      * @param string|null  $channel      the only Composer repository to install from, or null for Packagist
-     * @param string|null  $source       the source repository whose tag is checked, or null for the one of the
+     * @param string|null  $source       the address the tag is read from, or null for the source repository of the
      *                                   evidence
      * @param string       $distribution the archive of the evidence the channel serves: git-archive, as for the
      *                                   archive of a Git host, or composer-archive
@@ -50,7 +50,7 @@ final class PublishedArtifactVerifier
      *
      * @return array<string, mixed> the result: "result" is PASS or NOT PASS
      *
-     * @throws VerificationRefused when the output directory or the distribution cannot be used
+     * @throws VerificationRefused when the output directory, the distribution or Composer cannot be used
      */
     public function verify(string $evidenceFile, ?string $evidenceSha256, ?string $acceptance): array
     {
@@ -92,7 +92,7 @@ final class PublishedArtifactVerifier
             $this->result['version']         = $target;
             $this->result['sha']             = $sha;
 
-            $tag       = $this->tag($source, $target, $sha);
+            $tag       = $this->tag($this->source ?? $source, $target, $sha);
             $installed = $this->install($target, $sha, $source, $files);
             // A tag on other content is a fault of what was published. With the tag on the qualified commit and
             // the package installed, what differs is what the channel serves.
@@ -143,7 +143,8 @@ final class PublishedArtifactVerifier
      * The release evidence, only when it is the accepted one and complete.
      *
      * @return array{string, string, string, array<string, string>}|null the target, the commit, the source
-     *                                                                   repository and the expected files
+     *                                                                   repository of the package and the
+     *                                                                   expected files
      *
      * @phpstan-impure it records why the evidence cannot be used
      */
@@ -170,7 +171,7 @@ final class PublishedArtifactVerifier
         $files    = is_array($archive['files'] ?? null) ? array_filter($archive['files'], 'is_string') : [];
         $target   = is_string($evidence['target'] ?? null) ? $evidence['target'] : '';
         $sha      = is_string($evidence['sha'] ?? null) ? $evidence['sha'] : '';
-        $source   = $this->source ?? (is_string($evidence['sourceRepository'] ?? null) ? $evidence['sourceRepository'] : '');
+        $source   = is_string($evidence['sourceRepository'] ?? null) ? $evidence['sourceRepository'] : '';
 
         if (($evidence['package'] ?? null) !== PackageContract::NAME) {
             $this->failures[] = 'The evidence is of another package';
@@ -254,7 +255,12 @@ final class PublishedArtifactVerifier
 
             $environment              = Shell::environment(['COMPOSER_HOME' => $work . '/home', 'COMPOSER_CACHE_DIR' => $work . '/cache']);
             $composer                 = fn(string ...$arguments): array => Shell::run([...$this->composer, ...array_values($arguments)], $project, $environment);
-            $this->result['composer'] = trim((string) strtok($composer('--version', '--no-ansi')[1], "\n"));
+            // Without a Composer nothing is learnt about the publication, so there is no verdict.
+            [$status, $output] = $composer('--version', '--no-ansi');
+            if ($status !== 0 || preg_match('/^Composer (?:version )?\d.*$/m', $output, $version) !== 1) {
+                throw new VerificationRefused(implode(' ', $this->composer) . ' is not a Composer that runs.');
+            }
+            $this->result['composer'] = trim($version[0]);
 
             // What is distributed is checked, and nothing of it runs, so the extensions of this machine do not
             // decide whether the version installs.
