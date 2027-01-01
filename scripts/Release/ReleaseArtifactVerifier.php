@@ -169,15 +169,17 @@ final class ReleaseArtifactVerifier
         }
         Shell::requireEmpty($this->output);
 
-        [$status, $root] = Shell::run(['git', 'rev-parse', '--show-toplevel'], $this->repository);
+        // GIT_DIR and its like, which a Git hook sets, would have another repository answer.
+        $environment     = Shell::environment();
+        [$status, $root] = Shell::run(['git', 'rev-parse', '--show-toplevel'], $this->repository, $environment);
         if ($status !== 0 || realpath(trim($root)) !== realpath($this->repository)) {
             throw new VerificationRefused("{$this->repository} is not the root of a Git repository.");
         }
-        $head = trim(Shell::output(['git', 'rev-parse', '--verify', 'HEAD^{commit}'], $this->repository));
+        $head = trim(Shell::output(['git', 'rev-parse', '--verify', 'HEAD^{commit}'], $this->repository, $environment));
         if ($head !== $sha) {
             throw new VerificationRefused("HEAD is {$head}. Check out {$sha}, so that it is verified by its own verifier.");
         }
-        if (trim(Shell::output(['git', 'status', '--porcelain', '--untracked-files=no'], $this->repository)) !== '') {
+        if (trim(Shell::output(['git', 'status', '--porcelain', '--untracked-files=no'], $this->repository, $environment)) !== '') {
             throw new VerificationRefused('The repository has local changes.');
         }
     }
@@ -356,7 +358,6 @@ final class ReleaseArtifactVerifier
                 continue;
             }
             $constraint = rtrim($match[1] ?? '', '.,)');
-            $constraint = str_starts_with($constraint, '-') || str_contains($constraint, '/') ? '' : $constraint;
             $exact      = $exact || $constraint === $target || $constraint === 'v' . $target;
             $this->note('RP-INSTALL', 'README.md: ' . trim($command));
         }

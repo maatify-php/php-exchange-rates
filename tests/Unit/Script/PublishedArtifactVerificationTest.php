@@ -144,6 +144,29 @@ final class PublishedArtifactVerificationTest extends TestCase
         self::assertFileExists($this->fixture->root . '/published/installed.json');
         self::assertFileExists($this->fixture->root . '/published/composer.lock');
         self::assertStringContainsString('Published Artifact Verification: PASS', $output);
+        $project = json_decode((string) file_get_contents($this->fixture->root . '/published/composer.json'), true);
+        self::assertIsArray($project);
+        self::assertSame(
+            [['type' => 'composer', 'url' => $this->options()['channel']], ['packagist.org' => false]],
+            $this->section($project, 'repositories'),
+        );
+    }
+
+    public function testAnAnnotatedTagAndAnotherSpellingOfTheSourcePass(): void
+    {
+        $this->publish();
+        $this->fixture->git('tag', '--force', '--annotate', '--message=release', 'v' . $this->fixture->target, $this->sha);
+        $source = 'file://' . $this->fixture->repository;
+        $this->fixture->channel($this->sha, change: static function (array $entry) use ($source): array {
+            self::assertIsArray($entry['source']);
+            $entry['source']['url'] = $source . '.git';
+
+            return $entry;
+        });
+
+        [$exit, $output] = $this->verify($this->options());
+
+        self::assertSame(0, $exit, $output);
     }
 
     public function testAFileNamedByDigitsOnlyIsAFileLikeAnyOther(): void

@@ -198,7 +198,9 @@ final class ReleaseFixture
     {
         $output = $this->root . '/output.log';
         file_put_contents($output, '');
-        $process = proc_open($command, [['null'], ['file', $output, 'a'], ['file', $output, 'a']], $pipes, $this->repository, $environment + getenv());
+        // The GIT_DIR and its like of a Git hook would point the fixture at the repository the tests run from.
+        $inherited = array_filter(getenv(), static fn(string $name): bool => ! str_starts_with($name, 'GIT_'), ARRAY_FILTER_USE_KEY);
+        $process   = proc_open($command, [['null'], ['file', $output, 'a'], ['file', $output, 'a']], $pipes, $this->repository, $environment + $inherited);
         if ($process === false) {
             throw new \RuntimeException('Could not start ' . $command[0]);
         }

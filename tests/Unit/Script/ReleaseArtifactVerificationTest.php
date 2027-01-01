@@ -95,7 +95,11 @@ final class ReleaseArtifactVerificationTest extends TestCase
             ],
             'a version in the manifest' => [
                 static fn(ReleaseFixture $f) => $f->replace('composer.json', '"type": "library",', '"type": "library", "version": "0.9.0",'),
-                'RP-MANIFEST', 'version',
+                'RP-MANIFEST', 'declares a version',
+            ],
+            'another package type' => [
+                static fn(ReleaseFixture $f) => $f->replace('composer.json', '"type": "library",', '"type": "project",'),
+                'RP-MANIFEST', 'type "library"',
             ],
             'a branch as a requirement' => [
                 static fn(ReleaseFixture $f) => $f->replace('composer.json', '"php": "^8.4"', '"php": "^8.4", "acme/other": "dev-main"'),
@@ -116,6 +120,13 @@ final class ReleaseArtifactVerificationTest extends TestCase
             'a file only Composer leaves out' => [
                 static fn(ReleaseFixture $f) => $f->replace('composer.json', '"type": "library",', '"type": "library", "archive": {"exclude": ["/schema"]},'),
                 'RP-FILES', 'composer-archive lacks schema/01_rates.sql',
+            ],
+            'deprecations the archives leave out' => [
+                static function (ReleaseFixture $f): void {
+                    $f->write('DEPRECATIONS.md', "# Deprecations\n");
+                    $f->append('.gitattributes', "/DEPRECATIONS.md export-ignore\n");
+                },
+                'RP-FILES', 'git-archive lacks DEPRECATIONS.md',
             ],
             'a link to a file that is left out' => [
                 static fn(ReleaseFixture $f) => $f->append('README.md', "[Decisions](docs/decisions/DECISIONS_INDEX.md)\n"),
@@ -172,6 +183,10 @@ final class ReleaseArtifactVerificationTest extends TestCase
             ],
             'an install command for another version' => [
                 static fn(ReleaseFixture $f) => $f->replace('README.md', ':' . $f->target . '`', ':0.9.0`'),
+                'RP-INSTALL', 'no composer require',
+            ],
+            'an install command for a package with a longer name' => [
+                static fn(ReleaseFixture $f) => $f->replace('README.md', ReleaseFixture::PACKAGE . ':', ReleaseFixture::PACKAGE . '-extra:'),
                 'RP-INSTALL', 'no composer require',
             ],
             'an install command inside a comment' => [
@@ -238,6 +253,68 @@ final class ReleaseArtifactVerificationTest extends TestCase
 
         self::assertSame(0, $exit, $output);
         self::assertArrayHasKey('2027', $this->section($this->section($this->section($this->evidence(), 'archives'), 'git-archive'), 'files'));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function installCommands(): array
+    {
+        $package = ReleaseFixture::PACKAGE;
+
+        return [
+            'in a code block, over two lines'                     => ["```bash\ncomposer require \\\n    {$package}:1.0.0-rc.1\n```"],
+            'quoted'                                              => ["`composer require \"{$package}:1.0.0-rc.1\"`"],
+            'with a space'                                        => ["`composer require {$package} 1.0.0-rc.1`"],
+            'with the short verb, an equals sign and a v'         => ["`composer req {$package}=v1.0.0-rc.1`"],
+            'at the end of a sentence'                            => ["Run composer require {$package}:1.0.0-rc.1."],
+            'after a code span that holds the start of a comment' => ["A comment starts with `<!--`.\n\n`composer require {$package}:1.0.0-rc.1`"],
+        ];
+    }
+
+    #[DataProvider('installCommands')]
+    public function testAnInstallCommandIsReadAsItIsWritten(string $command): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $this->fixture->write('README.md', "# Exchange Rates 1.0.0-rc.1\n\n{$command}\n\nSee [the guide](docs/guides/USAGE_GUIDE.md).\n");
+
+        [$exit, $output] = $this->verify($this->fixture->commit());
+
+        self::assertSame(0, $exit, $output);
+    }
+
+    public function testTheGitSettingsOfTheCallerDoNotChangeWhatIsVerified(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $sha           = $this->fixture->commit();
+
+        [$exit, $output] = $this->fixture->script(
+            'verify-release-artifact.php',
+            [$this->fixture->target, $sha, '--repository=' . $this->fixture->repository, '--output=' . $this->fixture->root . '/out'],
+            ['GIT_DIR' => $this->fixture->root . '/elsewhere'],
+        );
+
+        self::assertSame(0, $exit, $output);
+    }
+
+    /** The tests also run from Git hooks, where GIT_DIR names the repository of the package itself. */
+    public function testTheFixtureStaysInItsOwnRepositoryWhateverGitDirSays(): void
+    {
+        $this->fixture = new ReleaseFixture();
+        $other         = new ReleaseFixture();
+        $head          = $other->commit();
+        $exported      = getenv('GIT_DIR');
+
+        try {
+            putenv('GIT_DIR=' . $other->path('.git'));
+            $this->fixture->commit();
+        } finally {
+            putenv($exported === false ? 'GIT_DIR' : 'GIT_DIR=' . $exported);
+        }
+
+        try {
+            self::assertSame($head, $other->head());
+        } finally {
+            $other->remove();
+        }
     }
 
     public function testAHeadingInAnExampleAndACommentIsNotASection(): void
