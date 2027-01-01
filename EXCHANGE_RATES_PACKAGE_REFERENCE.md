@@ -871,7 +871,7 @@ Host input → facade or service → transaction and locks of a write → tables
 ```
 
 1. **Input.** The application gives a provider code, two currency codes, a rate as a string and, for a value from a feed, the moment the provider published it. It checks its own permissions first, and that the currency codes are its own.
-2. **Write.** `ExchangeRatesManager::setRate()`, or a command service, validates the input, then runs one transaction: it locks the provider, decides from the stored rows, and writes the rate and its history.
+2. **Write.** `ExchangeRatesManager::setRate()`, or `RateCommandService`, validates the input, then runs one transaction: it locks the provider, decides from the stored rows, and writes the rate and its history.
 3. **Result.** `setRate()` and `updateRate()` return a `RateUpdateResultEnum`, which says what the call did with the value. A refused write throws; [Exceptions](#3-exceptions) lists what and when.
 4. **Read.** `ExchangeRates` reads and converts with the enabled rates. The `Management/` query services list, filter and count for the application's own screens.
 
