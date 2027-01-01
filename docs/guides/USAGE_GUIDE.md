@@ -16,7 +16,7 @@ It does **not**:
 ## Requirements
 
 - PHP 8.4 or later within PHP 8, with `ext-bcmath`, `ext-mbstring`, `ext-pdo` and `ext-pdo_mysql`.
-- MariaDB or MySQL through PDO, with `PDO::ERRMODE_EXCEPTION` and autocommit on. The tests run on MariaDB 11.4 and 11.8 and on MySQL 8.4.
+- MariaDB or MySQL through PDO, with `PDO::ERRMODE_EXCEPTION`, autocommit on and the default column names and `NULL`s of PDO. The tests run on MariaDB 11.4 and 11.8 and on MySQL 8.4.
 - The three tables of [`schema/`](../../schema), in the order of the file names.
 - A DSN with `charset=utf8mb4`, so names outside ASCII are stored as written.
 
@@ -157,4 +157,4 @@ echo $page['pagination']['filtered'];                    // all the rows that ma
 
 - **Input:** a page number and size, a search text and [the filters of the list](../../EXCHANGE_RATES_PACKAGE_REFERENCE.md#filters-and-search).
 - **Result:** `data` holds the rows of the page as DTOs, and `pagination` the page, its size, `total` and `filtered`.
-- **Boundary:** a filter value that cannot be used is refused, and a key the list does not name is not read. Only the history list limits the size of a page, so set your own limit for the others. Check the permissions of your own users before a list or a write: the package knows nothing about them.
+- **Boundary:** a filter value that cannot be used is refused, and a key the list does not name is not read. Only `RateHistoryQueryService::list()` limits the size of a page, so set your own limit for the others. Check the permissions of your own users before a list or a write: the package knows nothing about them.

@@ -275,11 +275,11 @@ No version is released yet. On every pull request to `main` the [CI workflow](.g
 
 ## Development and Testing
 
-Run these from the package root after `composer install`:
+Run these from the package root after `composer install`, with a current Composer; CI uses 2.11.4. The commands that start a database server also need `openssl`:
 
 | Command | What it runs | Needs |
 |---|---|---|
-| `composer test:unit` | Input rules, serialized output, exceptions, the integration script, what a distribution archive holds, and two rules of the source: no other clock and no general exception | PHP and Bash |
+| `composer test:unit` | Input rules, serialized output, exceptions, the integration script, what a distribution archive holds, and rules of the source: no other clock, no general exception and the naming of the types | PHP and Bash |
 | `composer test:integration` | The services, the facades and the examples on a real MariaDB or MySQL server built from `schema/`, twice | Docker with Compose |
 | `composer test` | Both | Docker with Compose |
 | `composer test:consumer` | The Consumer Verification Harness: the package installed with Composer in a fresh project, a consumer workflow with processes that write at once, twice from nothing | Docker with Compose and network |

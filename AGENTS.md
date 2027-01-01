@@ -11,6 +11,6 @@ This repository is an independent Composer library. It builds and verifies on it
 
 New code follows the source topology declared in the [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md).
 
-Known differences from the pinned standards: the Package Building Standard §13 places orchestration in Services, and validation in Commands and filters. Here the rules of a write run inside the two command repositories, under the locks they hold, and the PDO query repositories check the currency codes, moments and list filters of a read. Changing either changes what the repository interfaces promise, so raise it with the Owner first.
+Known differences from the pinned standards: the Package Building Standard §13 places orchestration in Services, and validation in Commands and filters. Here the rules of a write run inside the two command repositories, under the locks they hold, and the PDO query repositories check the currency codes, moments and list filters of a read. Changing either changes what the repository interfaces promise, so raise it with the Owner first. A row's hydration also keeps a default for a value that the schema declares `NOT NULL`, where §10 asks for a failure.
 
 Project-specific rules and approved exceptions are recorded in the [Decision Index](docs/decisions/DECISIONS_INDEX.md) or in this file. This file records no approved exception. No path-scoped `AGENTS.md` files apply.

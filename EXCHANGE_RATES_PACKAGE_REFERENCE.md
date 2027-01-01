@@ -20,7 +20,7 @@ Capabilities:
 - RateHistory
 ```
 
-Each capability holds its `Management/` side. `Rate` also has a `Consumer/` side, which exposes only rates a consumer may use. `Facade/` holds the three [facades](#facades), which serve all the capabilities, and `Service/` the internal service both writing facades use. `Exception/` and `Enum/`, which holds the error codes and the result of a rate update, are shared by the whole package. `Common/` holds internal input rules that several capabilities use, and `Repository/Pdo/` holds what several PDO repositories use: the transaction of a write, the lock on the order, the row behind a code or a pair, and the pages of a list. Neither is public API.
+Each capability holds its `Management/` side. `Rate` also has a `Consumer/` side, which exposes only rates a consumer may use. `Facade/` holds the three [facades](#facades), which serve all the capabilities, and `Service/` the internal service both writing facades use. `Exception/` and `Enum/`, which holds the error codes and the result of a rate update, are shared by the whole package. `Common/` holds internal input rules that several capabilities use, and `Repository/Pdo/` holds what several PDO repositories use: the transaction of a write, the lock on the order, the row behind a code or a pair, the pages of a list and the check of the connection. Neither is public API.
 
 **Operational reads:** in scope. The package owns providers, rates and their history, and the query services of the `Management/` sides list, filter and count them, so an application does not read the tables itself. Their reports are rows and the two counts of a page, `total` and `filtered`. Not provided: aggregates or grouped results, such as a minimum, an average or the changes per period; a filter by target currency on the rate list, whose search covers it; and exports, permissions and screens, which belong to the application.
 
@@ -56,7 +56,7 @@ $rates   = ExchangeRates::fromPdo($pdo);                    // reads and convert
 $inside  = ExchangeRatesInTransaction::fromPdo($pdo);       // writes inside your own transaction
 ```
 
-`fromPdo()` takes a `ClockInterface` as a second argument. Without one it uses UTC. It refuses a connection that is not `pdo_mysql` or does not use `PDO::ERRMODE_EXCEPTION`, with `ExchangeRatesInvalidArgumentException`. Autocommit stays on, as in [section 9](#9-construction).
+`fromPdo()` takes a `ClockInterface` as a second argument. Without one it uses UTC. It refuses a connection that is not `pdo_mysql` or does not use `PDO::ERRMODE_EXCEPTION`, or that changes the rows it reads, with `ExchangeRatesInvalidArgumentException`. Autocommit stays on, as in [section 9](#9-construction).
 
 A code and a currency are accepted in any case and with spaces around them. A provider code is compared as its column compares it, so accents do not tell two codes apart. A `DateTimeImmutable` is moved to the time zone of the clock and stored to the second. With a zone that has summer time, the order of two moments inside the hour that comes twice is not kept.
 
@@ -202,7 +202,7 @@ The history of a rate is ordered by `recorded_at`, and of two values of one seco
 
 ### Pages
 
-Every `list…()` method answers with the same shape:
+`list()`, `listByRateId()` and `listByPair()` answer with the same shape:
 
 ```php
 [
@@ -341,7 +341,7 @@ Catch `ExchangeRatesExceptionInterface` instead to handle this package alone. A 
 | Class | Named constructors | When thrown |
 |---|---|---|
 | `ExchangeRatesNotFoundException` | `withId(int, ?Throwable)` `withCode(string)` `withPair(string, string)` `withRateId(int)` `providerByCode(string)` `rateOfProvider(string, string, string)` `noRate(string, string)` | The record is missing or deleted; also a rate created for a provider that does not exist, and a conversion without a rate |
-| `ExchangeRatesInvalidArgumentException` | `emptyField(string)` `invalidId(string)` `invalidText(string)` `invalidDecimal(string, string)` `invalidAmount(string)` `invalidCurrencyCode(string, string)` `sameCurrencyPair()` `rateMustBePositive(string)` `rateTooLarge(string, string)` `invalidDatetime(string, string)` `momentInTheFuture(string, string)` `fieldTooLong(string, int)` `fieldTooLarge(string, int)` `invalidScale(int, int)` `invalidFlag(string)` `connectionNotThrowing()` `connectionNotMySql(string)` | Invalid value in any command or input, or a connection a facade cannot use |
+| `ExchangeRatesInvalidArgumentException` | `emptyField(string)` `invalidId(string)` `invalidText(string)` `invalidDecimal(string, string)` `invalidAmount(string)` `invalidCurrencyCode(string, string)` `sameCurrencyPair()` `rateMustBePositive(string)` `rateTooLarge(string, string)` `invalidDatetime(string, string)` `momentInTheFuture(string, string)` `fieldTooLong(string, int)` `fieldTooLarge(string, int)` `invalidScale(int, int)` `invalidFlag(string)` `connectionNotThrowing()` `connectionNotMySql(string)` `connectionRewritesRows()` | Invalid value in any command or input, or a connection a facade or a repository cannot use |
 | `ExchangeRatesCodeAlreadyExistsException` | `withCode(string, ?Throwable)` `withPair(string, string, int, ?Throwable)` `ofDeletedProvider(string, ?Throwable)` | Duplicate provider code or duplicate pair and provider. The `PDOException` that proves it is the previous exception |
 | `ExchangeRatesConflictException` | `providerIsDeleted(int)` `providerIsInactive(int)` `rateValueUnchanged(int)` `rateOfDeletedProvider(int, int)` `providerCodeIsDeleted(string)` `providerCodeIsDisabled(string)` `rateIsDisabled(string, string)` `rateOfCodeIsDeleted(string, string, string)` | The current state of the provider or the rate does not allow the change |
 | `ExchangeRatesStorageException` | `orderIsBusy()` | Another write kept changing the display order for more than 5 seconds. Nothing was written, and `isRetryable()` is true |
@@ -754,6 +754,8 @@ $dto->providerId          // int — internal only
 The package ships no container configuration. Use a [facade](#facades), build the services directly, or wire the same classes in the application's own container.
 
 The connection must use `PDO::ERRMODE_EXCEPTION`, the default of PHP. In another mode a write would not notice a silent failure. Autocommit stays on, the default of MySQL and MariaDB: with it off, a read opens a transaction by itself, and the next write is refused.
+
+The repositories read their rows by column name and take a `NULL` for "not deleted", so `PDO::ATTR_CASE`, `PDO::ATTR_ORACLE_NULLS` and `PDO::ATTR_FETCH_TABLE_NAMES` stay at their defaults. Every PDO repository, and so every facade, refuses a connection with `CASE_UPPER`, `NULL_TO_STRING` or table names when it is built.
 
 ```php
 use Maatify\ExchangeRates\Provider\Management\Repository\Pdo\{PdoProviderCommandRepository, PdoProviderQueryRepository};
