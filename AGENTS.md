@@ -7,8 +7,10 @@ Resolve governing authority from this file, [STANDARDS_MANIFEST.md](docs/php-eng
 - **Operational Skills:** use only the locally pinned paths recorded in the `Pinned Operational Assets Set` of the Manifest, starting with [maatify-standards-context-lifecycle](.agents/skills/maatify-standards-context-lifecycle/SKILL.md). Link-only Claude adapters are under `.claude/skills/`, and the deterministic helper is `.agents/helpers/maatify-governance-context.php`.
 - **Decisions:** read the `ACTIVE` decisions that apply before changing a concern they cover. Record new package decisions under `ER-DEC-NNN` identifiers.
 
-This repository is an independent Composer library. It builds and verifies on its own: `composer install`, then `composer check:static`, `composer test` and `composer test:consumer` (see [README — Development](README.md#development)). It must not depend on the code, configuration or data of an application that uses it; seeds, wiring and migrations belong to that application.
+This repository is an independent Composer library. It builds and verifies on its own: `composer install`, then `composer check:static`, `composer test` and `composer test:consumer` (see [README — Development and Testing](README.md#development-and-testing)). It must not depend on the code, configuration or data of an application that uses it; seeds, wiring and migrations belong to that application.
 
 New code follows the source topology declared in the [Package Reference](EXCHANGE_RATES_PACKAGE_REFERENCE.md).
 
 Project-specific rules and approved exceptions are recorded in the [Decision Index](docs/decisions/DECISIONS_INDEX.md) or in this file. This file records none beyond the rules above. No path-scoped `AGENTS.md` files apply.
+
+Known difference from the pinned standards: the rules of a write run inside the two command repositories, under the locks they hold, while the Package Building Standard §13 places orchestration in Services. Changing it changes the repository interfaces, so raise it with the Owner first.
